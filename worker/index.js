@@ -3,12 +3,14 @@
 // Vive en un Durable Object, que atiende los mensajes de uno en uno. Así dos personas
 // enseñándole cosas a la vez no se pisan, y lo aprendido se puede usar al instante.
 import { DurableObject } from "cloudflare:workers";
-import { cerebroVacio, responder } from "../js/cerebro.js";
+import { cerebroVacio, rematar, responder } from "../js/cerebro.js";
+import { consultar } from "../js/enciclopedia.js";
 import { buscarCanciones, buscarVideos } from "./media.js";
 
 const TROZO = 100_000;
 const LARGO = 200_000; // Unas cien páginas. No es para quien escribe, es para que nadie tumbe el servidor.
 const POR_MINUTO = 40;
+const CONSULTAS_POR_MINUTO = 60; // Entre todo el mundo, para no abusar de Wikipedia.
 const CADUCA = 24 * 60 * 60 * 1000;
 
 export class Cerebro extends DurableObject {
@@ -51,7 +53,9 @@ export class Cerebro extends DurableObject {
 
   async hablar(mensaje, contexto, ip) {
     if (this.demasiado(ip)) return { error: "prisa" };
-    const { cambiado, ...r } = responder(this.cerebro, contexto, mensaje);
+    let respuesta = responder(this.cerebro, contexto, mensaje);
+    if (respuesta.buscar) respuesta = await this.mirar(respuesta);
+    const { cambiado, ...r } = respuesta;
     if (cambiado) {
       try {
         await this.guardar();
@@ -62,6 +66,23 @@ export class Cerebro extends DurableObject {
     }
     if (r.tipo === "musica" || r.tipo === "video") r.media = await this.sacar(r.tipo);
     return r;
+  }
+
+  /** No lo sabía: lo mira en Wikipedia. Si no puede entrar, contesta lo que iba a contestar. */
+  async mirar(respuesta) {
+    const { buscar, ...sinMirar } = respuesta;
+    const minuto = Math.floor(Date.now() / 60000);
+    if (this.consultas?.minuto !== minuto) this.consultas = { minuto, n: 0 };
+    if (++this.consultas.n > CONSULTAS_POR_MINUTO) return sinMirar;
+    try {
+      const hallazgo = await consultar(buscar, (url, o) => fetch(url, { ...o, headers: { "User-Agent": "ChatGLP/2.0", Accept: "application/json" } }));
+      delete this.fallo.wikipedia;
+      return rematar(this.cerebro, respuesta, hallazgo);
+    } catch (e) {
+      console.error("wikipedia", e.message);
+      this.fallo.wikipedia = e.message;
+      return respuesta; // Va con `buscar` dentro: que lo intente el navegador de quien pregunta.
+    }
   }
 
   /** Cada búsqueda llena una reserva, para no gastar una petición por canción. */

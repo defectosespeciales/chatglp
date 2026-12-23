@@ -1,5 +1,6 @@
 import { SERVIDOR } from "./config.js";
-import { cerebroVacio, responder } from "./cerebro.js";
+import { cerebroVacio, rematar, responder } from "./cerebro.js";
+import { consultar } from "./enciclopedia.js";
 import { FALLOS } from "./frases.js";
 import { montarNeuronas } from "./neuronas.js";
 import { activarSonidos } from "./sonidos.js";
@@ -39,6 +40,16 @@ function marco(src, clase, titulo) {
   return f;
 }
 
+function enlace(p, url, texto) {
+  if (!/^https:\/\//.test(url)) return;
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener";
+  a.textContent = texto;
+  p.append(a);
+}
+
 function reproducir(p, tipo, media) {
   if (tipo === "video") {
     if (!media || !/^[\w-]{11}$/.test(media.id)) return (p.textContent = FALLOS.video);
@@ -47,14 +58,7 @@ function reproducir(p, tipo, media) {
   if (tipo === "musica") {
     if (!media || !/^\d+$/.test(media.id) || !/^(album|track)$/.test(media.clase)) return (p.textContent = FALLOS.musica);
     p.append(marco(`https://bandcamp.com/EmbeddedPlayer/${media.clase}=${media.id}/size=large/bgcol=f7f7f7/linkcol=333333/tracklist=false/artwork=small/transparent=true/`, "musica", "Canción de Bandcamp"));
-    if (/^https:\/\//.test(media.url)) {
-      const a = document.createElement("a");
-      a.href = media.url;
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.textContent = [media.titulo, media.artista].filter(Boolean).join(" · ") || "Ver en Bandcamp";
-      p.append(a);
-    }
+    enlace(p, media.url, [media.titulo, media.artista].filter(Boolean).join(" · ") || "Ver en Bandcamp");
   }
 }
 
@@ -64,7 +68,8 @@ function contar(total) {
 
 async function pensar(mensaje) {
   if (cerebroDePrueba) {
-    return responder(cerebroDePrueba, contexto, mensaje);
+    const r = responder(cerebroDePrueba, contexto, mensaje);
+    return mirar(cerebroDePrueba, r);
   }
   const r = await fetch(`${servidor}/hablar`, {
     method: "POST",
@@ -75,7 +80,15 @@ async function pensar(mensaje) {
   if (r.status === 429) return { texto: FALLOS.prisa, tipo: "texto", contexto };
   if (r.status === 413) return { texto: FALLOS.largo, tipo: "texto", contexto };
   if (!r.ok) throw new Error(r.status);
-  return r.json();
+  const dicho = await r.json();
+  return mirar({ ...cerebroVacio(), total: dicho.total }, dicho);
+}
+
+/** Si el servidor no ha podido entrar en Wikipedia, se intenta desde aquí. */
+function mirar(cerebro, r) {
+  if (!r.buscar) return r;
+  const total = r.total;
+  return consultar(r.buscar).then((h) => ({ ...rematar(cerebro, r, h), ...(cerebroDePrueba ? {} : { total }) }), () => r);
 }
 
 function enviar(mensaje) {
@@ -93,6 +106,10 @@ function enviar(mensaje) {
       contexto = r.contexto;
       p.textContent = r.texto;
       if (r.tipo !== "texto") reproducir(p, r.tipo, r.media);
+      if (/^https:\/\/es\.wikipedia\.org\//.test(r.fuente?.url)) {
+        p.append(document.createElement("br"));
+        enlace(p, r.fuente.url, `Lo pone en Wikipedia: ${r.fuente.titulo}`);
+      }
       if (Number.isInteger(r.total)) contar(r.total);
     } catch {
       neuronas.mostrar(null);

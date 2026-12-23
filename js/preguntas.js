@@ -361,6 +361,8 @@ export function buscarDato(conceptos, p) {
   const oficio = p.clase && /^(?:autor|escritor|pintor|inventor|descubridor|creador|constructor)a?$/.test(p.clase) && p.tipo !== "que" ? p.clase.replace(/a$/, "") : "";
   const clase = oficio ? "" : p.clase || "";
   const claseConocida = clase && todas.some((f) => f.es === clase || f.k === p.claseEntera);
+  // "La capital de Mongolia": conoce otras capitales, así que un guerrero de Mongolia no le vale.
+  const papel = clase && p.tipo === "cual" && todas.some((f) => f.k.startsWith(`${p.claseEntera} de `));
   const pistas = utiles(p.resto || []).filter((c) => !p.quiere.includes(c) && !/^(?:ser|estar|tener)$/.test(c));
   const candidatas = [];
   for (const f of todas) {
@@ -398,6 +400,7 @@ export function buscarDato(conceptos, p) {
       const esDeEsaClase = f.es === clase || f.suyas.has(clase) || ascendencia(todas, f.suyas).has(clase);
       if (esDeEsaClase && f.es !== clase && !f.suyas.has(clase)) nota += 1; // Un avestruz es un animal, pero antes es un ave.
       if (!esDeEsaClase) {
+        if (papel && !f.hay.has(clase)) continue;
         // "¿qué planeta es azul?": si sabe lo que es un planeta, el cielo no le vale.
         const verbo = p.resto.find((x, j) => !PAJA.has(x.n) && !/^(?:ser|estar|tener)$/.test(canon(x.n)) && (VERBOS.has(x.n) || esPasado(x.o) || (!j && /[ae]n?$/.test(x.n) && DETERMINANTES.has(p.resto[1]?.n))));
         if (claseConocida && !verbo && !nombreEntero && !p.pideTener && !p.suyo && !(f.h.k === "hacer" && !ascendencia(todas, f.suyas).size && p.quiere.length > 1)) continue;
