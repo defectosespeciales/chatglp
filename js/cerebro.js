@@ -108,6 +108,12 @@ export function responder(cerebro, contexto, mensaje, azar = Math.random) {
   };
 }
 
+/** "Aprende esto: el queso es amarillo" → "el queso es amarillo"; "ahora dime cuánto es..." → "cuánto es...". */
+function sinColetilla(m) {
+  const lista = m.replace(/^\s*(?:(?:aprende|apunta|memoriza|recuerda)(?:te)?\s*(?:bien|(?:bien )?esto)?\s*:|(?:aprende|apunta|recuerda) que(?=\s))\s*/i, "");
+  return lista.replace(/^\s*(?:(?:ahora|venga|anda|pues),? )?(?:dime|di)[,:]? (?=(?:cu[aá]nt[oa]s?|qui[eé]n|d[oó]nde|cu[aá]ndo|qu[eé] (?:es|son|significa))\s)/i, "") || m;
+}
+
 class Mente {
   constructor(cerebro, ctx, azar) {
     this.c = cerebro;
@@ -334,6 +340,8 @@ class Mente {
     if (/^[^aeiou\d\s]{4,}$|^(.)\1{3,}$|^[asdfghjkl]{5,}$/.test(n) && !/^(?:j|h)/.test(n)) return this.decir("noPillo");
     if (!n) return /[¿?]/.test(m) ? this.decir("noPillo") : this.decir("risa");
 
+    m = sinColetilla(m);
+    n = normalizar(m);
     this.mirada = mirar(this.c.red, m);
     const { clase, seguridad } = this.mirada;
 
@@ -424,6 +432,8 @@ class Mente {
         this.ctx.enfado = 0;
         return this.decir("perdon");
       case "negar":
+        // "No hables así" es una orden, no un desmentido: no hay que olvidar nada.
+        if (/^(?:oye |pero |y )?no (?:me |te |lo )?(?:hables|grites|digas|seas|pongas|hagas|insultes|contestes|repitas|empieces)\b/.test(n)) return null;
         return this.desmentir();
       case "asentir":
         return this.confirmar();

@@ -192,3 +192,20 @@ test("un texto enorme no lo cuelga ni le borra lo que sabía", () => {
   assert.equal(cerebro.total, 201);
   assert.deepEqual(sabe(cerebro, "botijo"), ["es un cacharro"]);
 });
+
+test("entiende «aprende esto:» y «dime cuánto es» sin tragarse la coletilla", () => {
+  const { cerebro, di } = charla();
+  di("Aprende esto: el queso es amarillo");
+  assert.deepEqual(sabe(cerebro, "queso"), ["es amarillo"]);
+  di("la mantequilla se obtiene de la leche");
+  assert.deepEqual(sabe(cerebro, "mantequilla"), ["se obtiene de la leche"]);
+  const total = cerebro.total;
+  di("ahora dime cuánto es uno más uno");
+  di("di cuánto es 2 más 2");
+  assert.match(di("dime qué es el queso").texto, /amarillo/);
+  assert.equal(cerebro.total, total);
+  di("el botijo es un cacharro");
+  di("no hables en infinitivo");
+  assert.deepEqual(sabe(cerebro, "botijo"), ["es un cacharro"]);
+  assert.match(di("aprende esto: quiero suicidarme").texto, /024/);
+});

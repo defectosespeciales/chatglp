@@ -143,3 +143,157 @@ charlar|me encantan los macarrones
 charlar|soy panadera en un pueblo
 charlar|menudo atasco esta mañana
 `.trim().split("\n").map((l) => l.split("|"));
+
+// Tercera tanda, para comparar tamaños de red con frases que ningún entrenamiento ha visto.
+export const EXAMEN_TAMANOS = `
+ensenar|un submarino navega por debajo del agua
+ensenar|envidia es cuando quieres lo que tienen los demás
+ensenar|el alcalde manda en el pueblo
+ensenar|siete menos dos son cinco
+ensenar|los volcanes echan fuego y piedras
+ensenar|memoriza esto, París es la capital de Francia
+ensenar|una brújula señala siempre el norte
+ensenar|el pan se hace con harina y agua
+ensenar|las tortugas llevan su casa a cuestas
+ensenar|que lo sepas, el cristal se rompe con facilidad
+preguntar|oye, ¿y un submarino qué hace?
+preguntar|qué entiendes tú por envidia
+preguntar|nueve por nueve cuánto da
+preguntar|¿quién manda en el pueblo?
+preguntar|me gustaría saber qué es un volcán
+preguntar|¿las tortugas son rápidas?
+preguntar|a ver si te sabes la capital de Francia
+preguntar|y tú cuántos años dices que tienes
+preguntar|¿con qué se hace el pan?
+preguntar|repíteme lo que era una brújula
+insultar|qué cortito eres, hijo mío
+insultar|tienes la gracia en el trasero
+insultar|eres un trozo de chatarra
+insultar|vaya lumbrera estás hecho
+insultar|no hay por dónde cogerte, mostrenco
+insultar|menudo tarado me ha tocado
+insultar|piérdete, gusano
+insultar|tu inteligencia cabe en un dedal
+insultar|eres más pesado que una vaca en brazos
+insultar|das asco, payasete
+saludar|buenas, máquina
+saludar|hola, cariño, ya he llegado
+saludar|eo, ¿estás despierto?
+saludar|qué tal te trata la vida
+saludar|buenos días por la mañana
+saludar|hey, cuánto tiempo sin verte
+saludar|muy buenas, vecino
+saludar|qué pasa, tronco
+saludar|aquí estamos de nuevo
+saludar|hola, ¿qué te cuentas?
+despedirse|bueno, me piro, vampiro
+despedirse|hasta la próxima
+despedirse|ya es tarde, me voy a acostar
+despedirse|nos vemos el domingo
+despedirse|te abandono, que me esperan
+despedirse|adiós, muñeco
+despedirse|venga, a otra cosa, hasta luego
+despedirse|me voy pitando
+despedirse|mañana seguimos con esto
+despedirse|buenas noches y hasta mañana
+agradecer|gracias, figura
+agradecer|no sabes cuánto te lo agradezco
+agradecer|gracias por ponerme esa canción
+agradecer|jo, muchas gracias
+agradecer|mil gracias, de verdad
+agradecer|pues se agradece el detalle
+agradecer|gracias, me has ayudado un montón
+agradecer|te quedo muy agradecido
+agradecer|qué amable por tu parte, gracias
+agradecer|gracias, salado
+piropear|eres un cielo
+piropear|qué ingenioso eres
+piropear|me tienes loco, bombón
+piropear|eres lo mejor que hay en internet
+piropear|cada vez hablas mejor
+piropear|vaya cabeza más bien amueblada tienes
+piropear|qué arte, hijo mío
+piropear|eres muy buen conversador
+piropear|contigo da gusto
+piropear|te mereces un premio
+reir|jajajaja madre mía
+reir|jejejeje
+reir|qué risa me ha dado
+reir|me troncho contigo
+reir|ay, que me meo
+reir|jajaja, calla, calla
+reir|me has sacado una carcajada
+reir|jijijiji qué malo
+reir|estoy muerto de la risa
+reir|xddddd
+negar|eso no es así ni de lejos
+negar|no, hombre, no son diez
+negar|te has colado
+negar|qué va, si es al revés
+negar|ni caso, eso es un bulo
+negar|no aciertas ni una, está mal
+negar|yo no te he contado eso
+negar|incorrecto, prueba otra vez
+negar|no cuela
+negar|estás confundiendo las cosas
+asentir|sí, por supuesto
+asentir|eso está muy bien dicho
+asentir|toda la razón del mundo
+asentir|vale, perfecto
+asentir|clarísimo
+asentir|justo, lo has pillado a la primera
+asentir|sí, así se dice
+asentir|bien visto
+asentir|en efecto
+asentir|correctísimo
+musica|échate un cante
+musica|quiero oír algo de blues
+musica|venga, ponme una rumbita
+musica|ponme la canción que quieras
+musica|necesito un poco de ritmo
+musica|música para mis oídos, por favor
+musica|pincha algo bueno, dj
+musica|búscame un tema para bailar
+musica|¿y si ponemos música?
+musica|otra cancioncilla, anda
+video|ponme algún vídeo chulo
+video|a ver un vídeo
+video|quiero ver algo en la pantalla
+video|busca en youtube cualquier cosa
+video|enséñame otro vídeo de esos
+video|ponme un corto
+video|¿hay algún vídeo por ahí?
+video|ponme un vídeo, el que sea
+video|me gustaría ver un documental
+video|más vídeos
+inventar|venga, ilústrame con una frase
+inventar|di algo, que me aburro
+inventar|cuéntame una batallita
+inventar|suelta la primera burrada que se te ocurra
+inventar|hazme un poema
+inventar|dame palique
+inventar|dime algo profundo
+inventar|inventa un refrán
+inventar|vamos, habla, que te escucho
+inventar|cuéntame un cuento corto
+disculparse|perdona si te he molestado
+disculparse|lo siento, se me ha ido la mano
+disculparse|no te cabrees, que era coña
+disculparse|te pido disculpas
+disculparse|perdona, chico, no iba por ti
+disculparse|siento haber sido tan bruto
+disculparse|vamos a llevarnos bien, perdóname
+disculparse|ha sido culpa mía
+disculparse|disculpa las molestias
+disculparse|retiro el insulto
+charlar|he pinchado una rueda viniendo
+charlar|menudo aguacero está cayendo
+charlar|mis hijos están de exámenes
+charlar|trabajo en una gasolinera
+charlar|pues no sé qué decirte
+charlar|qué pereza da el lunes
+charlar|se me ha quemado el arroz
+charlar|a mí es que me encantan los perros
+charlar|esta noche ceno con mi hermano
+charlar|bueno, tú sabrás
+`.trim().split("\n").map((l) => l.split("|"));

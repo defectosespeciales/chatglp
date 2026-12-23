@@ -56,6 +56,7 @@ export const INFINITIVOS = conjunto(`
   ofrecer producir traducir pertenecer aparecer desaparecer obedecer iluminar calentar enfriar alimentar
 `);
 const IRREGULARES = `
+  obtiene obtienen consiste consisten
   es son era eran fue fueron esta estan estaba estaban tiene tienen tenia tenian ha han hace hacen hacia hacian va van
   da dan ve ven vuela vuelan duerme duermen muere mueren muerde muerden quiere quieren puede pueden sabe saben dice dicen
   sirve sirven viene vienen sale salen pone ponen trae traen cae caen huele huelen juega juegan cuesta cuestan

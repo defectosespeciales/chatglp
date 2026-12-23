@@ -1,10 +1,12 @@
 // Entrena la red de fábrica: node red/entrenar.js
+// Con un cerebro delante (node red/entrenar.js cerebro.json) no empieza de cero: sigue desde esa red
+// con sus correcciones puestas, que así pasan a ser de fábrica en vez de perderse.
 // Escribe js/red-base.js (los pesos) y js/red-repaso.js (lo que repasa al corregirla).
-import { writeFileSync, existsSync } from "node:fs";
+import { writeFileSync, existsSync, readFileSync } from "node:fs";
 const aqui = (p) => new URL(p, import.meta.url);
 if (!existsSync(aqui("../js/red-base.js"))) writeFileSync(aqui("../js/red-base.js"), "export const BASE = {};\n");
 if (!existsSync(aqui("../js/red-repaso.js"))) writeFileSync(aqui("../js/red-repaso.js"), "export const REPASO = [], INTOCABLES = [];\n");
-const { CLASES, OCULTAS, pesosVacios, rasgos, corregirPesos, propagar, empaquetar } = await import("../js/red.js");
+const { CLASES, OCULTAS, pesosVacios, rasgos, corregirPesos, propagar, empaquetar, cargar, vigente } = await import("../js/red.js");
 const { generar } = await import("./ejemplos.js");
 const { EXAMEN } = await import("./examen.js");
 
@@ -25,12 +27,19 @@ const examen = EXAMEN.map(([c, t]) => [CLASES.indexOf(c), rasgos(t)]);
 // Cada intención pesa parecido aunque tenga menos ejemplos.
 const porClase = CLASES.map((_, k) => datos.filter((d) => d[0] === k));
 
-const w = pesosVacios();
-for (const p of ["W", "V"]) for (let i = 0; i < w[p].length; i++) w[p][i] = (azar() - 0.5) * (p === "W" ? 0.6 : 2 / Math.sqrt(OCULTAS));
+let previa = null;
+if (process.argv[2]) {
+  previa = JSON.parse(readFileSync(process.argv[2], "utf8")).red;
+  if (!vigente(previa)) throw new Error("Ese cerebro no tiene correcciones hechas sobre la red actual de js/red-base.js.");
+}
+const w = previa ? cargar(previa) : pesosVacios();
+if (!previa) for (const p of ["W", "V"]) for (let i = 0; i < w[p].length; i++) w[p][i] = (azar() - 0.5) * (p === "W" ? 0.6 : 2 / Math.sqrt(OCULTAS));
 
-const VUELTAS = 25;
+// Si ya venía enseñada se repasa con suavidad, para que no olvide lo corregido.
+const VUELTAS = previa ? 8 : 25;
+const RITMO = previa ? 0.05 : 0.25;
 for (let v = 0; v < VUELTAS; v++) {
-  const ritmo = 0.25 * (1 - v / VUELTAS) + 0.01;
+  const ritmo = RITMO * (1 - v / VUELTAS) + 0.01;
   const tanda = mezclar(porClase.flatMap((l) => Array.from({ length: 250 }, () => l[Math.floor(azar() * l.length)])));
   let coste = 0;
   for (const [k, x] of tanda) {

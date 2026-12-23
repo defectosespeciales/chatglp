@@ -125,11 +125,12 @@ export function empaquetar(w) {
 const leer = (s) => (typeof s === "string" && s ? s.split(",").map((n) => Number(n) / 100 || 0) : []);
 const escribir = (v) => (v.some((x) => Math.abs(x) >= 0.005) ? Array.from(v, (x) => Math.round(x * 100)).join(",") : "");
 
-function vigente(red) {
+/** Las correcciones solo valen sobre la red de fábrica con la que se hicieron. */
+export function vigente(red) {
   return red && red.base === BASE.version ? red : null;
 }
 
-function cargar(red) {
+export function cargar(red) {
   const f = deFabrica();
   const w = { W: f.W.slice(), V: f.V.slice(), bh: f.bh.slice(), bo: f.bo.slice() };
   if (vigente(red)) {
