@@ -85,9 +85,9 @@ for (const inf of INFINITIVOS) {
   INFINITIVO_DE.set(raiz + s, inf).set(raiz + p, inf);
 }
 
-const PASADOS = conjunto("hizo hicieron dijo dijeron dio dieron tuvo tuvieron vino vinieron puso pusieron quiso quisieron pudo pudieron supo supieron hubo");
+const PASADOS = conjunto("hizo hicieron dijo dijeron dio dieron tuvo tuvieron vino vinieron puso pusieron quiso quisieron pudo pudieron supo supieron hubo anduvo estuvo estuvieron detuvo mantuvo obtuvo trajo trajeron");
 /** "pintó", "descubrieron", "hizo". Mira la palabra tal como se escribió: sin tilde, "invento" es otra cosa. */
-export const esPasado = (palabra) => /^\p{L}{2,}ó$/iu.test(palabra) || /^\p{L}{2,}(?:aron|[iyj]eron|aban?)$/iu.test(palabra) || PASADOS.has(normalizar(palabra));
+export const esPasado = (palabra) => /^\p{L}{2,}ó$/iu.test(palabra) || /^\p{L}{2,}(?:aron|[iyj]eron|aban?|[dpr]uso|pusieron|dujo)$/iu.test(palabra) || PASADOS.has(normalizar(palabra));
 
 /** Alguien ha aporreado el teclado: la mitad de las palabras no hay quien las pronuncie. */
 export function esTeclazo(texto) {
@@ -200,6 +200,11 @@ export function analizar(texto, conocidos = {}) {
   }
 
   let verboNuevo = null;
+  // "los volcanes escupen lava": "lava" también es de lavar, pero el verbo es el de en medio.
+  if (i === 3 && i === ps.length - 1 && conDet && /s$/.test(ps[1].n) && /[ae]n$/.test(ps[2].n) && !RELLENO.has(ps[2].n)) {
+    i = 2;
+    verboNuevo = ps[2].n;
+  }
   if (i < 0 && conDet && ps.length >= 3) {
     // "los gatos ronronean": no conoce el verbo, pero por la pinta lo adivina y lo aprende.
     const w = ps[2].n;

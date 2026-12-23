@@ -271,3 +271,19 @@ test("diez mil mensajes de un mono no lo rompen", () => {
   }
   assert.equal({}.constructor, Object);
 });
+
+test("ata cabos con lo que sabe, también cuando la respuesta es que no", () => {
+  const { cerebro, di } = charla();
+  for (const l of ["El mar es agua salada", "Los mamíferos son animales que dan leche", "Las ballenas son mamíferos que viven en el mar", "Las aves son animales con plumas", "Los pingüinos son aves que no vuelan", "El desierto es un sitio donde casi nunca llueve", "El Sahara es un desierto enorme", "Los volcanes escupen lava", "El cerebro es el órgano que piensa"]) di(l);
+  const total = cerebro.total;
+  assert.match(di("¿Las ballenas dan leche?").texto, /mamíferos.*leche/);
+  assert.match(di("¿Los pingüinos tienen plumas?").texto, /aves.*plumas/);
+  const tiene = (q, no) => {
+    const c = structuredClone(cerebro);
+    return responder(c, {}, q, () => 0.5).texto.match(no ? /\bno\b/i : /./);
+  };
+  assert.ok(tiene("¿Los pingüinos vuelan?", true));
+  assert.match(di("¿Qué escupen los volcanes?").texto, /lava/);
+  assert.match(di("¿Con qué se piensa?").texto, /cerebro/);
+  assert.equal(cerebro.total, total);
+});

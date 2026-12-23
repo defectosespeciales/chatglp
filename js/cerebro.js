@@ -108,7 +108,15 @@ export function responder(cerebro, contexto, mensaje, azar = Math.random) {
   };
 }
 
-const INTERROGA = new Set("que quien quienes cual cuales cuando cuanto cuantos cuanta cuantas donde como por para si".split(" "));
+/** Si el hecho dice "aves que no vuelan" y preguntan si vuelan, la respuesta es que no. */
+function desmiente(hecho, pregunta) {
+  if (/^(?:no|nunca)\b/.test(normalizar(pregunta))) return false;
+  const quiere = new Set(raices(pregunta));
+  const t = trocear(hecho);
+  return t.some((p, i) => /^(?:no|nunca|sin)$/.test(p) && [t[i + 1], t[i + 2]].some((x, j) => x && quiere.has(raiz(x)) && (!j || /^(?:se|le|les|lo|la|me)$/.test(t[i + 1]))));
+}
+
+const INTERROGA = new Set("con que quien quienes cual cuales cuando cuanto cuantos cuanta cuantas donde como por para si".split(" "));
 const PARECE_DEFINICION = /^(?:pues |bueno |a ver |mira |hombre )*(?:es|son|un|una|unos|unas|el|la|los|las|lo|algo|alguien|cuando|donde|como|quien|para|lo que)\b/;
 const LE_HABLA_A_EL = /^(?:(?:pues|entonces|bueno|vale|venga|anda|oye|y|pero|jaja) )*(?:tu|te|eres|estas|vas|tienes|sabes|di|dime|dame|cuenta|cuentame|habla|hablame|sigue|repite|pon|ponme|canta|calla|callate|olvida|aprende|escucha|muy (?:bien|bueno)|bien dicho|que (?:bueno|gracioso|risa|listo|tonto|bien|mal))\b|\b(?:sigue asi|tu eres|te estas)\b/;
 
@@ -284,6 +292,7 @@ class Mente {
     if (!quiere.length) return null;
     return this.concepto(clave)?.h.find((h) => {
       const hay = new Set(raices(h.t));
+      if (hay.has("con")) hay.add("tener"); // "un animal con plumas" tiene plumas
       return quiere.every((r) => hay.has(r));
     }) || null;
   }
@@ -319,10 +328,12 @@ class Mente {
     const c = this.concepto(clave);
     if (!c) return null;
     const directo = this.buscarHecho(clave, texto);
-    if (directo) return { frases: [this.frase(clave, directo)], no: Boolean(directo.no) };
+    if (directo) return { frases: [this.frase(clave, directo)], no: Boolean(directo.no) !== desmiente(directo.t, texto) };
     for (const h of c.h) {
       if (h.k !== "ser" || h.no) continue;
-      const padre = this.conceptoEn(h.t.replace(/^\S+\s+/, ""));
+      // De "son mamíferos que viven en el mar" interesa "mamíferos", no "el mar".
+      const cosa = h.t.replace(/^\S+\s+/, "");
+      const padre = this.conceptoEn(cosa.split(/\s(?:que|con|de|del|donde|sin|sobre|para|en)\s/i)[0], clave) || this.conceptoEn(cosa, clave);
       const sigue = padre && this.deducir(padre, texto, vistos, hondo + 1);
       if (sigue) return { frases: [this.frase(clave, h), ...sigue.frases], no: sigue.no };
     }
@@ -763,6 +774,10 @@ class Mente {
       }
       const clave = cola ? this.resolver(cola) : this.ctx.tema;
       const c = this.concepto(clave);
+      if (!cola && !c?.h.some((h) => raices(h.t).includes(raiz(v)))) {
+        const r = this.buscarRespuesta(q, { justo: true, otro: true }); // "¿con qué se piensa?"
+        if (r) return r;
+      }
       if (!c) return this.noConozco(cola, m) || this.decir("noPillo");
       if (/^(?:hace|hacen|hizo|hicieron|paso)$/.test(v) && !c.h.some((h) => raiz(trocear(h.t)[0]) === raiz(v))) {
         const hace = c.h.filter((h) => h.k === "hacer");
