@@ -108,7 +108,7 @@ function enviar(mensaje) {
       if (r.tipo !== "texto") reproducir(p, r.tipo, r.media);
       if (/^https:\/\/es\.wikipedia\.org\//.test(r.fuente?.url)) {
         p.append(document.createElement("br"));
-        enlace(p, r.fuente.url, `Lo pone en Wikipedia: ${r.fuente.titulo}`);
+        enlace(p, r.fuente.url, `La parte seria, en Wikipedia: ${r.fuente.titulo}`);
       }
       if (Number.isInteger(r.total)) contar(r.total);
     } catch {

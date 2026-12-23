@@ -298,6 +298,15 @@ export const FRASES = {
       "He tenido que preguntarle a la Wikipedia, con lo que me cuesta a mí preguntar. Ni para aparcar pregunto. {f}.",
     ],
   },
+  // {g} es la ida de olla que suelta después de un dato de la Wikipedia.
+  ida: {
+    bruto: ["Y {g}", "{g}, uh", "Yo decir: {g}"],
+    cunao: [
+      "Vamos, que {g}", "Y ojo, que {g}", "Como yo digo siempre: {g}", "Eso, y que {g}", "Que es lo mismo que decir que {g}", "Lo que no te cuentan es que {g}",
+      "Y luego pasa lo que pasa: {g}", "Mi suegra lo resumía así: {g}", "Total, que {g}", "Y de ahí viene lo de que {g}", "En mi barrio lo decíamos de otra manera: {g}", "Y si no me crees, {g}",
+      "Que ya lo decía mi cuñado: {g}", "Traducido: {g}", "Y no lo digo yo, lo dice cualquiera: {g}",
+    ],
+  },
   miraNada: {
     bruto: [
       "Yo mirar libro. Libro callado.",

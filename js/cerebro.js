@@ -15,12 +15,14 @@ import {
   RELLENO, DETERMINANTES, VERBOS, INFINITIVOS, INFINITIVO_DE,
 } from "./lengua.js";
 import { INSULTOS, FRASES, AYUDA_SERIA } from "./frases.js";
-import { escuchar, inventar, olvidarHabla, valorar, vocabulario } from "./habla.js";
+import { deQueVa, elDato, esSerio } from "./idas.js";
+import { desvariar, escuchar, inventar, olvidarHabla, valorar, vocabulario } from "./habla.js";
 import { aprender, mirar } from "./red.js";
 import { buscarDato, canon, comprobar, entender, loQueToca, pareceInterrogacion, raicesDe } from "./preguntas.js";
 import { choca, desmiente, encajar, mismoHecho, niegaSinMas, ponerTildes, queOlvidar, sinRodeos, sinSino, trasLaReplica } from "./memoria.js";
 import { motivoVeto, esOdio, pideAyuda } from "./filtro.js";
 
+const RECIENTES = 40;
 const MAX = { conceptos: 4000, hechos: 14, respuestas: 500, insultos: 200, verbos: 1000, mensaje: 400, hecho: 140, lecciones: 200, frases: 600 };
 const UMBRALES = [4, 14, 40];
 const PARTE_CUNAO = [0, 0.35, 0.75, 1];
@@ -42,7 +44,7 @@ export function contextoLimpio(c) {
     ultimo: txt(o.ultimo, MAX.mensaje),
     dicho: Array.isArray(o.dicho) ? o.dicho.slice(0, 5).map((d) => ({ c: txt(d?.c), t: txt(d?.t, 160), ...(/^(?:no|otra)$/.test(d?.s) && { s: d.s }) })) : [],
     pendiente: p ? { tipo: txt(p.tipo, 10), clave: txt(p.clave), nombre: txt(p.nombre), det: txt(p.det, 12), t: txt(p.t, 160) } : null,
-    recientes: Array.isArray(o.recientes) ? o.recientes.slice(-12).map((r) => txt(r, 40)) : [],
+    recientes: Array.isArray(o.recientes) ? o.recientes.slice(-RECIENTES).map((r) => txt(r, 40)) : [],
     enfado: Math.max(0, Math.min(6, Number(o.enfado) || 0)),
   };
 }
@@ -135,7 +137,7 @@ export function rematar(cerebro, respuesta, hallazgo, azar = Math.random) {
   const mente = new Mente(cerebro, ctx, azar);
   const { buscar, ...base } = respuesta;
   if (!hallazgo) return { ...base, texto: `${mente.decir("miraNada")} ${base.texto}`, contexto: ctx };
-  const { texto, guardado } = mente.contarLoLeido(hallazgo);
+  const { texto, guardado } = mente.contarLoLeido(hallazgo, buscar);
   return {
     ...base, texto, contexto: ctx, cambiado: base.cambiado || guardado, nivel: nivel(cerebro), total: cerebro.total,
     fuente: { titulo: hallazgo.titulo, url: hallazgo.url },
@@ -196,7 +198,7 @@ class Mente {
     const lista = FRASES[cat][tono];
     const libres = lista.map((_, i) => i).filter((i) => !this.ctx.recientes.includes(cat + tono + i));
     const i = this.uno(libres.length ? libres : lista.map((_, k) => k));
-    this.ctx.recientes = [...this.ctx.recientes, cat + tono + i].slice(-12);
+    this.ctx.recientes = [...this.ctx.recientes, cat + tono + i].slice(-RECIENTES);
     const usados = new Set();
     const insulto = () => {
       let x = this.insulto();
@@ -218,6 +220,14 @@ class Mente {
     this.ctx.dicho = [];
     this.ctx.inventada = g;
     return this.decir("inventa", { g });
+  }
+  /** Lo que ha leído: primero el dato y detrás una ida de olla suya, que con desgracias se calla. */
+  contarASuManera(leido, busca) {
+    const { titulo, asunto = "", frase = "", predicado = "" } = leido;
+    const dato = elDato(leido, busca);
+    if (esSerio(busca.frase, titulo, frase, predicado, asunto.slice(0, 110))) return dato;
+    const g = desvariar(this.c, this.azar, deQueVa(leido, busca), (f) => !esSerio(f));
+    return g ? `${dato}. ${mayus(this.suerte(0.5) ? g : this.decir("ida", { g }))}` : dato;
   }
   coletilla() {
     const g = inventar(this.c, this.azar);
@@ -350,6 +360,10 @@ class Mente {
       const junto = i && Boolean(h.pl) === Boolean(orden[i - 1].pl);
       s += i ? (junto ? (i === orden.length - 1 ? " y " : ", ") : ". ") + (junto ? f : mayus(f)) : mayus(f);
     });
+    if (orden.length === 1 && orden[0].w) {
+      const c = this.concepto(clave);
+      s = mayus(this.contarASuManera({ titulo: orden[0].w, frase: s, predicado: orden[0].t }, { termino: c.n }));
+    }
     if (bruto) s = mayus(primitivo(s));
     s += ".";
     // De vez en cuando se le cruzan los cables con otra cosa que sabe.
@@ -888,13 +902,18 @@ class Mente {
   }
 
   /** Cuenta lo que ha leído, siempre a regañadientes, y se lo queda "con alfileres": lo que le enseñe la gente manda más. */
-  contarLoLeido({ titulo, frase, sujeto, predicado, plural: pl, guardar, suelta }) {
+  contarLoLeido({ titulo, frase, sujeto, predicado, plural: pl, guardar, suelta, ...resto }, busca) {
     this.ctx.pendiente = null;
     this.ctx.dicho = [];
-    if (!sujeto) return { texto: this.decir("mira", { f: frase }), guardado: false };
-    const suelto = `${[sujeto.det, sujeto.nucleo].filter(Boolean).join(" ")} ${predicado}`;
+    const suya = this.contarASuManera({ titulo, frase, sujeto, predicado, ...resto }, busca);
+    // La marca dice dónde empieza lo suyo, por si pega un "Pues...".
+    const baja = (p) => (DETERMINANTES.has(normalizar(p)) || normalizar(p) === "en" ? p.toLowerCase() : p);
+    const di = () => this.decir("mira", { f: `\u0001${suya}` })
+      .replace(/(^|[.?!…]\s+)\u0001(\p{L}\S*)/u, (_, a, b) => a + (this.suerte(0.4) ? `Pues ${baja(b)}` : mayus(b)))
+      .replace(/\u0001(\S*)/u, (_, b) => baja(b));
+    if (!sujeto) return { texto: di(), guardado: false };
     const clave = guardar && !suelta && predicado.length <= MAX.hecho && this.crear({ ...sujeto, texto: sujeto.nucleo }, false);
-    if (!clave) return { texto: this.decir("mira", { f: suelto }), guardado: false };
+    if (!clave) return { texto: di(), guardado: false };
     const { h, estado } = this.apuntar(clave, { t: predicado, k: familiaDe(trocear(predicado)[0]), pl });
     if (estado === "nuevo") {
       h.f = 0.5;
@@ -902,7 +921,7 @@ class Mente {
     }
     this.ctx.tema = clave;
     this.ctx.dicho = [{ c: clave, t: h.t }];
-    return { texto: this.decir("mira", { f: this.frase(clave, h) }), guardado: true };
+    return { texto: di(), guardado: true };
   }
 
   // ---------- preguntas ----------

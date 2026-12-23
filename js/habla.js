@@ -104,22 +104,57 @@ export function inventar(c, azar, tema = "") {
   const palabraTema = tema && Object.keys(c.habla).find((k) => claveDe(k) === tema);
   for (let intento = 0; intento < 30; intento++) {
     const sobreTema = palabraTema && intento < 12;
-    const frase = [];
-    let en = "^";
-    let cruces = 0;
-    if (sobreTema) {
-      const antes = Object.keys(c.habla).filter((k) => DETERMINANTES.has(normalizar(k)) && tiene(c.habla[k], palabraTema));
-      if (antes.length) frase.push(antes[Math.floor(azar() * antes.length)]);
-      frase.push((en = palabraTema));
-    }
-    while (en !== "." && frase.length < 16) {
-      const salidas = tiene(c.habla, en) ? Object.entries(c.habla[en]) : [[".", 1]];
-      if (en !== "^" && salidas.length > 1) cruces++;
-      let x = azar() * salidas.reduce((s, [, f]) => s + f, 0);
-      en = (salidas.find(([, f]) => (x -= f) < 0) || salidas.at(-1))[0];
-      if (en !== ".") frase.push(en);
-    }
-    if (en === "." && vale(c, frase, cruces)) return frase.join(" ");
+    const frase = tirar(c, azar, sobreTema ? palabraTema : "");
+    if (frase) return frase;
+  }
+  return null;
+}
+
+/** Va saltando de palabra en palabra, desde el principio o desde `palabra`. Null si no sale nada decente. */
+function tirar(c, azar, palabra) {
+  const frase = [];
+  let en = "^";
+  let cruces = 0;
+  if (palabra) {
+    const antes = Object.keys(c.habla).filter((k) => DETERMINANTES.has(normalizar(k)) && tiene(c.habla[k], palabra));
+    if (antes.length) frase.push(antes[Math.floor(azar() * antes.length)]);
+    frase.push((en = palabra));
+  }
+  while (en !== "." && frase.length < 16) {
+    const salidas = tiene(c.habla, en) ? Object.entries(c.habla[en]) : [[".", 1]];
+    if (en !== "^" && salidas.length > 1) cruces++;
+    let x = azar() * salidas.reduce((s, [, f]) => s + f, 0);
+    en = (salidas.find(([, f]) => (x -= f) < 0) || salidas.at(-1))[0];
+    if (en !== ".") frase.push(en);
+  }
+  return en === "." && vale(c, frase, cruces) ? frase.join(" ") : null;
+}
+
+const COLGADA = /\s(?:quien|cuando|como|se|no|su|sus|si|cada|mas|sin|sobre|donde|le|lo|me|te|casi)$/;
+
+/**
+ * Una ida de olla que toque alguna de estas palabras. Van por orden: primero lo que le han preguntado y luego lo que se le parece.
+ * `pasa` descarta lo que no venga a cuento. Si no conoce ninguna palabra, desvaría de lo que sea.
+ */
+export function desvariar(c, azar, palabras, pasa = () => true) {
+  if (vocabulario(c) < MINIMO) return null;
+  const claves = [...new Set(palabras.map((p) => claveDe(p)))];
+  const conocidas = Object.keys(c.habla).filter((k) => k !== "^" && !VERBOS.has(normalizar(k)) && !RELLENO.has(normalizar(k)));
+  const semillas = claves.map((x) => conocidas.filter((k) => claveDe(k) === x)).filter((l) => l.length);
+  const sirve = (f) => f && f.split(" ").length <= 11 && !COLGADA.test(normalizar(f)) && pasa(f);
+  // La primera semilla sale más, pero no siempre, para que no se repita.
+  for (let i = 0; semillas.length && i < 60; i++) {
+    const lista = semillas[azar() < 0.4 ? 0 : Math.floor(azar() * semillas.length)];
+    const palabra = lista[Math.floor(azar() * lista.length)];
+    let frase = tirar(c, azar, palabra);
+    if (!frase) continue;
+    const ficha = c.conceptos[claveDe(palabra)];
+    if (frase.startsWith(palabra) && ficha?.d && normalizar(ficha.n) === normalizar(palabra)) frase = `${ficha.d} ${frase}`;
+    if (sirve(frase)) return frase.replace(/ Dos\b/g, " dos");
+  }
+  for (let i = 0; i < 20; i++) {
+    const frase = tirar(c, azar, "");
+    if (sirve(frase)) return frase;
   }
   return null;
 }

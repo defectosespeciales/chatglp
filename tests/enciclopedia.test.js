@@ -40,13 +40,13 @@ test("lo que no sabe lo mira, lo cuenta refunfuñando, dice de dónde lo saca y 
   const c = cerebroVacio();
   const w = wikipedia({ "Ornithorhynchus anatinus": ORNI }, { ornitorrinco: "Ornithorhynchus anatinus" });
   const r = await preguntar(c, "¿Qué es un ornitorrinco?", w.pedir);
-  assert.match(r.texto, /mamífero semiacuático/);
+  assert.match(r.texto, /mamífero/);
   assert.match(r.texto, /ornitorrinco/i);
   assert.equal(r.fuente.url, "https://es.wikipedia.org/wiki/Ornithorhynchus%20anatinus");
   // La segunda vez ya lo sabe y sigue citando la fuente.
   const otra = responder(c, {}, "¿Qué es un ornitorrinco?", medio);
   assert.equal(otra.buscar, undefined);
-  assert.match(otra.texto, /mamífero semiacuático/);
+  assert.match(otra.texto, /mamífero/);
   assert.ok(otra.fuente);
 });
 

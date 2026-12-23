@@ -35,7 +35,7 @@ const porPalabras = (texto, pedir, signal) => preguntar({ generator: "search", g
 /** Quita paréntesis (también unos dentro de otros), llamadas a notas y pronunciaciones. */
 export function sinParentesis(t) {
   t = t.replace(/\bm\s*s\.\s*n\.\s*m\.?/g, "metros");
-  let s = t.replace(/[\u200b\u00ad]/g, "").replace(/\u00a0/g, " ").replace(/\[[^\]]*\]/g, "").replace(/(\p{Ll}\.)(?=\p{Lu}\p{Ll})/gu, "$1 ");
+  let s = t.replace(/[\u200b\u00ad]/g, "").replace(/\u00a0/g, " ").replace(/\[[^\]]*\]/g, "").replace(/, como (?:se ha|ya se ha|hemos) (?:descrito|dicho|visto|mencionado),/g, "").replace(/(\p{Ll}\.)(?=\p{Lu}\p{Ll})/gu, "$1 ");
   for (let i = 0; i < 4 && /\([^()]*\)/.test(s); i++) s = s.replace(/\s*\([^()]*\)/g, " ");
   return s.replace(/\s+([,.;:])/g, "$1").replace(/([,;])(?:\s*[,;])+/g, "$1").replace(/\s+/g, " ").trim();
 }
@@ -202,6 +202,12 @@ function cuenta(f, pregunta) {
   return que && new RegExp(`(?:\\d|mil|millones|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|veinte)(?: de)? (?:\\S+ )?${que.slice(0, -1).replace(/[^\p{L}]/gu, "")}`).test(normalizar(f));
 }
 
+/** ¿Dice sin rodeos que "la pólvora fue inventada...", y no que alguien inventó algo para la pólvora? */
+export function directa(frase, pregunta) {
+  const cosa = normalizar(pregunta.match(DUENO)?.[1] || "").replace(/^(?:el|la|los|las|un|una) /, "").replace(/[^\p{L}\d ]/gu, "").trim();
+  return Boolean(cosa) && new RegExp(`(?:^|[^\\p{L}])${cosa}(?: \\S+){0,2} (?:fue|fueron|se) (?:\\S+ ){0,2}(?:invent|cre|descub|patent|fund|inaugur|constru|termin)`, "u").test(normalizar(frase));
+}
+
 function mejorFrase(articulos, { tipo, quiere, frase: pregunta }) {
   let mejor = null;
   articulos.forEach((a, orden) => {
@@ -233,6 +239,9 @@ function mejorFrase(articulos, { tipo, quiere, frase: pregunta }) {
       nota -= faltan * 3 + quiere.filter((q) => !esta(q, suyas) && !enTitulo.includes(q)).length * 1.5;
       nota -= Math.min(i, 60) / 15 + corta.length / 200;
       if (tipo !== "persona" && DE_UNA_OBRA.test(f) && !DE_UNA_OBRA.test(pregunta)) nota -= 3;
+      // "La pólvora fue inventada..." habla de ella; "pólvora marrón: inventada...", de su prima.
+      if (directa(f, pregunta)) nota += 4;
+      if (tipo === "fecha" && /:|\bnacid[oa]s? en\b/.test(corta)) nota -= 4;
       if (tipo === "persona" && /\bpor (?:el |la )?(?:\p{Ll}+ ){0,4}\p{Lu}/u.test(corta)) nota += 1.5;
       if (tipo === "lugar" && /\b(?:se encuentra|se ubica|se situa|ubicad[oa]|situad[oa]|localizad[oa]|esta en)\b/.test(plana)) nota += 3;
       if (tipo === "numero" && cuenta(f, pregunta)) nota += 3;
@@ -251,7 +260,7 @@ export async function consultar(busca, pedir = fetch) {
   const cerrar = (a, r) => {
     const dicho = r.frase || `${r.sujeto.nucleo} ${r.predicado}`;
     if (motivoVeto(dicho)) return null;
-    return { titulo: a.titulo, url: a.url, guardar: Boolean(r.sujeto) && !estaVivo(a), ...r };
+    return { titulo: a.titulo, url: a.url, asunto: enFrases(sinParentesis(a.texto))[0] || "", guardar: Boolean(r.sujeto) && !estaVivo(a), ...r };
   };
 
   if (busca.termino) {
