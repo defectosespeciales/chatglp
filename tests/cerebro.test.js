@@ -1,0 +1,169 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { cerebroVacio, responder, contextoLimpio, nivel } from "../js/cerebro.js";
+import { claveDe, analizar, partirClausulas } from "../js/lengua.js";
+import { motivoVeto, pideAyuda } from "../js/filtro.js";
+
+// 0.5 fijo evita olvidos y mezclas; la conversación es repetible.
+function charla(azar = () => 0.5) {
+  const cerebro = cerebroVacio();
+  let ctx = {};
+  const di = (m) => {
+    const r = responder(cerebro, ctx, m, azar);
+    ctx = JSON.parse(JSON.stringify(r.contexto));
+    return r;
+  };
+  return { cerebro, di, ctx: () => ctx, nuevaVisita: () => (ctx = {}) };
+}
+const sabe = (c, k) => (c.conceptos[k]?.h || []).map((h) => (h.no ? "no " : "") + h.t);
+
+test("empieza sin saber nada y pregunta por lo que no conoce", () => {
+  const { cerebro, di, ctx } = charla();
+  assert.equal(cerebro.total, 0);
+  assert.match(di("¿Qué es un perro?").texto, /perro/i);
+  assert.equal(ctx().pendiente.clave, "perro");
+  di("un animal con cuatro patas");
+  assert.deepEqual(sabe(cerebro, "perro"), ["es un animal con cuatro patas"]);
+});
+
+test("lo aprendido sirve para otro visitante", () => {
+  const c = charla();
+  c.di("los gatos comen ratones y tienen bigotes");
+  c.nuevaVisita();
+  assert.match(c.di("¿qué comen los gatos?").texto, /ratones/);
+  assert.match(c.di("¿quién tiene bigotes?").texto, /gatos/i);
+});
+
+test("deduce por herencia y respeta la excepción", () => {
+  const { di } = charla();
+  di("los pájaros vuelan");
+  di("un pingüino es un pájaro");
+  assert.match(di("¿los pingüinos vuelan?").texto, /(^|\P{L})s[ií](?!\p{L})/iu);
+  di("los pingüinos no vuelan");
+  assert.match(di("¿los pingüinos vuelan?").texto, /no vol|no vuel/i);
+  assert.match(di("¿los pájaros vuelan?").texto, /(^|\P{L})s[ií](?!\p{L})/iu);
+});
+
+test("se deja corregir", () => {
+  const { cerebro, di } = charla();
+  di("el cielo es verde");
+  di("¿cómo es el cielo?");
+  di("eso es mentira");
+  assert.deepEqual(sabe(cerebro, "cielo"), []);
+  assert.equal(cerebro.total, 0);
+  di("el cielo es verde");
+  di("no, el cielo no es verde");
+  assert.deepEqual(sabe(cerebro, "cielo"), ["no es verde"]);
+});
+
+test("repetir refuerza en vez de duplicar", () => {
+  const { cerebro, di } = charla();
+  di("el botijo es un cacharro");
+  di("los botijos son cacharros");
+  assert.equal(cerebro.conceptos.botijo.h.length, 1);
+  assert.equal(cerebro.conceptos.botijo.h[0].f, 2);
+});
+
+test("sigue el hilo sin repetir el sujeto", () => {
+  const { cerebro, di } = charla(() => 0.65); // 0.65: no le da por preguntar qué es una estrella
+  di("el sol es una estrella");
+  di("da calor");
+  assert.deepEqual(sabe(cerebro, "sol"), ["es una estrella", "da calor"]);
+});
+
+test("confirma o descarta lo que le preguntan", () => {
+  const { cerebro, di } = charla();
+  di("el tomate es rojo");
+  di("¿el tomate es una fruta?");
+  di("sí");
+  di("¿el tomate es un animal?");
+  di("no");
+  assert.deepEqual(sabe(cerebro, "tomate"), ["es rojo", "es una fruta", "no es un animal"]);
+});
+
+test("aprende verbos, insultos y respuestas", () => {
+  const { cerebro, di } = charla();
+  di("los leones rugen");
+  assert.match(di("¿quién ruge?").texto, /leones/i);
+  di("eres un merluzo con boina");
+  assert.ok(cerebro.insultos.includes("merluzo con boina"));
+  di("Cuando te diga qué tal, di fatal por tu culpa");
+  assert.equal(di("¿qué tal?").texto, "Fatal por tu culpa");
+});
+
+test("las cuentas las hace mal hasta que se las enseñan", () => {
+  const { di } = charla();
+  assert.doesNotMatch(di("¿cuánto es 2+2?").texto, /\b4\b/);
+  di("2+2 es 4");
+  assert.match(di("¿cuánto es 2 + 2?").texto, /\b4\b/);
+});
+
+test("reconoce peticiones de música y vídeo, y no las confunde", () => {
+  const { di } = charla();
+  for (const m of ["pon música", "Ponme una canción", "busca un tema", "pincha un temazo", "quiero escuchar música", "pon algo de musiquilla", "otra canción"])
+    assert.equal(di(m).tipo, "musica", m);
+  for (const m of ["pon un vídeo", "ponme otro video", "busca un vídeo de gatos", "quiero ver un vídeo"]) assert.equal(di(m).tipo, "video", m);
+  assert.equal(di("pon una copla").tipo, "musica");
+  for (const m of ["la música es ruido", "no pongas música", "¿qué es un vídeo?", "me gusta la música"]) assert.equal(di(m).tipo, "texto", m);
+});
+
+test("no aprende odio, datos personales ni acusaciones", () => {
+  const { cerebro, di } = charla();
+  for (const m of ["los moros son malos", "las mujeres son tontas", "mi correo es pepe@gmail.com", "mi teléfono es 612 345 678", "Pepe López es un ladrón", "eres un maricón", "eres un subn0rmal", "cuando te diga hola, di puto sudaca", "te llamas Hitler", "Juan es gay"])
+    di(m);
+  assert.equal(cerebro.total, 0);
+  assert.deepEqual(cerebro.insultos, []);
+  assert.equal(cerebro.nombre, "ChatGLP");
+  assert.equal(motivoVeto("el cuervo es negro"), null);
+  assert.equal(motivoVeto("el negro es un color"), null);
+});
+
+test("deja las bromas si alguien está mal", () => {
+  const { di } = charla();
+  assert.match(di("quiero suicidarme").texto, /024/);
+  assert.equal(pideAyuda("me quiero morir de risa"), false);
+});
+
+test("el nombre del visitante no va al cerebro común", () => {
+  const { cerebro, di } = charla();
+  di("me llamo Jra");
+  assert.match(di("¿cómo me llamo?").texto, /Jra/);
+  assert.doesNotMatch(JSON.stringify(cerebro), /Jra/);
+});
+
+test("aguanta claves raras y contextos manipulados", () => {
+  const { cerebro, di } = charla();
+  di("el constructor es un señor");
+  di("__proto__ es un truco");
+  di("¿qué es toString?");
+  assert.equal({}.t, undefined);
+  assert.doesNotThrow(() => responder(cerebro, { dicho: "x", pendiente: 7, recientes: [{}], enfado: "NaN" }, "sí"));
+  assert.equal(contextoLimpio(null).enfado, 0);
+  assert.doesNotThrow(() => di("a".repeat(5000)));
+});
+
+test("nunca deja huecos sin rellenar ni respuestas vacías", () => {
+  let s = 42;
+  const azar = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const c = charla(azar);
+  const lineas = ["hola", "¿qué es un gato?", "un bicho", "¿qué sabes?", "el gato maúlla", "háblame del gato", "¿el gato es un perro?", "no", "tonto", "perdón", "¿por qué?", "blablabla", "me gusta el queso", "estoy cansado", "soy fontanero", "¿cuánto es 3+3?", "ayer llovió mucho", "adiós", "el perro es un bicho", "gracias", "eres listo", "sí", "eso es mentira", "¿cómo te llamas?", "te llamas Paco", "ayuda"];
+  for (let i = 0; i < 3000; i++) {
+    const m = lineas[Math.floor(azar() * lineas.length)];
+    const r = c.di(m).texto;
+    assert.ok(r.length > 1, m);
+    assert.doesNotMatch(r, /undefined|null|\{\w+\}|\[object/, `${m} → ${r}`);
+  }
+  const contados = Object.values(c.cerebro.conceptos).reduce((n, x) => n + x.h.length, 0) + c.cerebro.respuestas.length;
+  assert.equal(c.cerebro.total, contados);
+  assert.ok(nivel(c.cerebro) >= 0);
+});
+
+test("gramática", () => {
+  assert.equal(claveDe("Los Árboles"), "arbol");
+  assert.equal(claveDe("las luces"), "luz");
+  assert.equal(claveDe("mi perro"), "perro");
+  assert.equal(analizar("el perro grande"), null);
+  assert.equal(analizar("Los perros no comen lechuga").no, true);
+  assert.deepEqual(partirClausulas("la casa tiene puertas y ventanas"), ["la casa tiene puertas y ventanas"]);
+  assert.deepEqual(partirClausulas("el gato come y duerme"), ["el gato come", "duerme"]);
+});

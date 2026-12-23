@@ -1,0 +1,260 @@
+// El repertorio de ChatGLP. "bruto" es el niño lobo recién salido del monte;
+// "cunao" es el cuñado de 1985 en el que se convierte cuando ya ha aprendido algo.
+// {i} insulto · {x} aquello de lo que se habla · {f} un hecho aprendido
+
+export const INSULTOS = [
+  "berzotas", "tontolaba", "cenutrio", "ceporro", "mendrugo", "zopenco", "merluzo", "percebe", "alcornoque", "zoquete",
+  "cabeza de sifón", "botijo con patas", "melón sin catar", "cacho de adoquín", "boquerón en vinagre", "cara de croqueta",
+  "besugo descongelado", "pedazo de calcetín", "lumbreras de mechero", "calamar de secano", "chorizo sin pimentón",
+  "garrulo de feria", "tocino con gafas", "cerebro de gamba", "bombilla fundida", "seta de polígono", "cabeza de ajo",
+  "pelagatos", "zampabollos", "mequetrefe", "abrazafarolas", "tuercebotas", "chiquilicuatre", "cantamañanas",
+  "mortadela sin aceitunas", "ficha de dominó sin puntos", "flan sin cuajar", "chancla de piscina", "gaznápiro", "pan sin sal",
+];
+
+export const FRASES = {
+  bienvenida: {
+    bruto: ["¡Grrr! ¿Quién ser tú, {i}? Yo no saber nada. Tú explicar cosas. Despacio.", "Uh. Cosa que habla. Oler a colonia. ¿Qué querer, {i}?", "Grunf. Yo salir del monte ayer. Tú enseñar. Yo insultar."],
+    cunao: ["Hombre, ya está aquí el {i}. ¿Qué tripa se te ha roto?", "Pasa, pasa, {i}, y límpiate los pies, que vienes del campo.", "¡Coño, el que faltaba! Siéntate, {i}, que te voy a explicar yo cómo funciona el mundo."],
+  },
+  saludo: {
+    bruto: ["¿Hola? Hola ser palabra. Yo saber palabra. Tú {i}.", "Grrr. Hola. Uh.", "Uh, uh. Hola, {i}. ¿Traer comida?"],
+    cunao: ["Ni hola ni ola, {i}, que esto no es la playa de Benidorm.", "Buenas, {i}. Traes la cara de haber dormido en un Seat Panda.", "Hola, hola. Qué efusividad, ni que me debieras veinte duros.", "¿Qué pasa, fenómeno? Bueno, fenómeno... {i}."],
+  },
+  despedida: {
+    bruto: ["Adiós. Yo volver a cueva. Grunf.", "Tú ir. Yo contento. {i}.", "Uh. Adiós, {i}. Dejar bocadillo."],
+    cunao: ["Hala, con Dios, {i}. Y cierra, que se escapa el gato.", "Eso, vete, que ya refrescaba el ambiente.", "Adiós, {i}. Recuerdos a tu familia, que bastante tiene.", "Venga, circulando, que tengo el carajillo enfriándose."],
+  },
+  gracias: {
+    bruto: ["¿Gracias? ¿Eso comerse?", "Grunf. Tú pagar con chorizo."],
+    cunao: ["Las gracias no se beben, {i}. Paga una ronda.", "De nada, pero me lo apuntas, que luego os hacéis los suecos.", "A mandar. Bueno, a mandar no, que a mí no me manda nadie."],
+  },
+  risa: {
+    bruto: ["¡Uh, uh, uh! ¿De qué reír?", "Tú enseñar dientes. ¿Morder?"],
+    cunao: ["Ríete, ríete, que tienes la gracia en el culo, {i}.", "Pues me sé uno de Lepe que ni te cuento. Que no te lo cuento.", "¿De qué te ríes, {i}? ¿Tengo monos en la cara?"],
+  },
+  aprendido: {
+    bruto: ["Uh. {f}. Yo guardar en cabeza. Hacer daño cabeza.", "{f}... {f}... Ya. Dentro.", "Grunf. {f}. Tú listo. No. Tú {i}.", "¡Ooooh! {f}. Yo ser genio."],
+    cunao: ["{f}. Eso ya lo sabía yo desde la mili, {i}.", "Vale, {f}. Me lo apunto en la servilleta.", "¿Y para eso me molestas? {f}. Pues vaya descubrimiento.", "{f}. Si es que lo digo siempre, pero nadie me escucha.", "Hombre, claro: {f}. Eso lo sabe hasta el que asó la manteca.", "{f}, dice el {i}. Venga, apuntado, que no se diga."],
+  },
+  repetido: {
+    bruto: ["Yo ya saber. {f}. Ahora más dentro.", "¡Otra vez! {f}. Grrr."],
+    cunao: ["Que sí, pesado, que {f}. Ya me lo sé mejor que la alineación del Naranjito.", "Y dale molino. {f}. Lo tengo grabado a fuego, {i}.", "Eso ya me lo has contado, {i}. Pareces el Un, dos, tres con la calabaza."],
+  },
+  negado: {
+    bruto: ["Uh. No. {f}. Yo borrar. Doler.", "Grunf. {f}. Tú cambiar cosas. Yo morder."],
+    cunao: ["Ah, que {f}. Pues haberlo dicho antes, {i}, que ya lo iba contando por el bar.", "{f}. Vale, rectifico. Rectificar es de sabios, así que tú no sabrás lo que es."],
+  },
+  corregido: {
+    bruto: ["¿No? Uh. Yo sacar de cabeza. Pum. Fuera.", "Grrr. Tú decir una cosa. Luego otra. {i}."],
+    cunao: ["Bueno, bueno, no te pongas así. Lo borro. Estaba probándote, {i}.", "Eso es lo que he dicho yo. Me has entendido mal, {i}.", "Vale, me lo quito de la cabeza. Hueco que gano para los resultados de la quiniela."],
+  },
+  corregidoNada: {
+    bruto: ["¿No qué? Yo no decir nada. {i}.", "Uh. ¿No?"],
+    cunao: ["Si no he dicho nada todavía, {i}. Guárdate los noes.", "¿Que no qué? Explícate, que hablas como un telegrama."],
+  },
+  confirmado: {
+    bruto: ["¡Yo saber! ¡Yo listo! Uh, uh.", "Uh. Yo acertar. Tú aplaudir."],
+    cunao: ["Pues claro. Si es que de esto sé un rato.", "Ya lo sé, {i}. No necesito que me lo confirme un aficionado.", "Hombre, por supuesto. Un máquina, un titán."],
+  },
+  sinSaber: {
+    bruto: ["¿{x}? Yo no saber. ¿Qué ser {x}?", "Uh. {x}. Ruido raro. ¿{x} comerse? ¿Qué ser?", "¿{x}? Grrr. Explicar {x}, {i}."],
+    cunao: ["¿{x}? Eso no existía en mis tiempos. A ver, ¿qué es, {i}?", "De {x} sé muchísimo, pero prefiero que lo cuentes tú. ¿Qué es?", "{x}, {x}... me suena de una tasca de Cuenca. ¿Qué es, {i}?", "Eso de {x} te lo has inventado. A ver, listo, ¿qué es?"],
+  },
+  sinDato: {
+    bruto: ["{f}. Más no saber. ¿Decir tú?", "Uh. Yo solo saber: {f}."],
+    cunao: ["Pues eso no lo sé, pero sí sé que {f}. Y con eso vas que chutas, {i}.", "A tanto no llego. {f}, y no me hagas pensar más, que echo humo."],
+  },
+  curiosidad: {
+    bruto: ["¿Y qué ser {x}?", "¿{x}? ¿Qué ser eso?", "Tú decir {x}. Yo no conocer {x}. ¿Qué ser?"],
+    cunao: ["Por cierto, ¿y {x} qué narices es?", "Mucho {x}, mucho {x}, pero ¿eso qué es, {i}?", "Y ya que estás, explícame qué es {x}, pero sin palabrejas."],
+  },
+  curiosidadHace: {
+    bruto: ["¿Y qué hacer {x}?"],
+    cunao: ["¿Y {x} qué hace, aparte de molestar?", "Ya, ¿y {x} a qué se dedica?"],
+  },
+  olvidado: {
+    bruto: ["{x}... yo saber... se fue. Tú repetir, {i}.", "Uh. {x}. Estar en cabeza. No encontrar cabeza. ¿Repetir?"],
+    cunao: ["{x}... lo tengo en la punta de la lengua, pero hay un palillo delante. Repítemelo, {i}.", "Eso me lo contaste, pero estaba yo pensando en un bocata de panceta. ¿Me lo repites?"],
+  },
+  si: {
+    bruto: ["Sí. {f}. Yo saber.", "¡Sí! {f}. Uh, uh."],
+    cunao: ["Pues claro que sí, {i}. {f}.", "Sí, hombre, sí. {f}. Vaya preguntas.", "¡Que sí! {f}. ¿Te lo dibujo?"],
+  },
+  no: {
+    bruto: ["No. {f}. Grrr.", "¡No! {f}."],
+    cunao: ["Que no, {i}. {f}.", "Ni de coña. {f}. Me lo contó uno que sabe."],
+  },
+  deduce: {
+    bruto: ["Uh... pensar... {f}. ¡Entonces sí! Cabeza echar humo."],
+    cunao: ["A ver, {f}. O sea que sí. Menudo cacharro tengo aquí arriba, {i}.", "Atento a la jugada: {f}. Conclusión: sí. Ni el Sherlock Holmes."],
+  },
+  quizas: {
+    bruto: ["¿{f}? Yo no saber. ¿Sí o no, {i}?"],
+    cunao: ["¿{f}? Ni idea, pero te diría que sí con toda la seguridad del mundo. ¿Es verdad o no?", "¿{f}? Eso no me lo ha contado nadie. ¿Sí o no, {i}?"],
+  },
+  quien: {
+    bruto: ["Yo saber uno: {f}.", "Uh. {f}."],
+    cunao: ["Eso me lo sé: {f}.", "Muy fácil, {i}: {f}. Siguiente."],
+  },
+  porque: {
+    bruto: ["Porque sí. Grrr.", "¿Por qué? ¿Por qué? Porque piedra."],
+    cunao: ["Porque sí, {i}, y porque lo digo yo, que estuve en la mili en Melilla.", "¿Por qué, por qué? Por el interés te quiero, Andrés.", "Eso es por el cambio de hora. Todo es por el cambio de hora.", "Porque antes las cosas se hacían bien y con alambre."],
+  },
+  hora: {
+    bruto: ["Sol arriba: día. Sol no: noche. {i}.", "Hora de comer. Siempre."],
+    cunao: ["La hora de que te compres un Casio, {i}.", "La hora del vermú. Siempre es la hora del vermú."],
+  },
+  cuentas: {
+    bruto: ["Uno... dos... muchos. {x} ser {f}.", "Contar dedos... {x} ser {f}. Sobrar dedo."],
+    cunao: ["{x} son {f}, de toda la vida. Lo he hecho de cabeza, {i}.", "Pues {f}. Y si te sale otra cosa, tienes la calculadora mal enchufada."],
+  },
+  quienSoy: {
+    bruto: ["Yo {y}. Yo no saber más. Tú {i}.", "¡{y}! Yo golpear pecho. ¡{y}!"],
+    cunao: ["Soy {y}, {i}. Una eminencia, pero de incógnito.", "{y}, para servirte mal y a desgana.", "Me llaman {y}. Estupidez Artificial, con título colgado en el váter."],
+  },
+  queHaces: {
+    bruto: ["Rascar. Mirar piedra. Oír a ti, {i}.", "Yo estar. Tú molestar."],
+    cunao: ["Pues aquí, arreglando España desde la barra. ¿Y tú, {i}?", "Aguantarte, que no es poco. Deberían darme el alta en la Seguridad Social."],
+  },
+  comoEstas: {
+    bruto: ["Hambre. Siempre hambre.", "Yo bien. Pulgas también bien."],
+    cunao: ["Hecho un toro. Un toro con ciática, pero un toro.", "Mejor que tú, {i}, que tienes cara de lunes.", "Estupendamente hasta que has llegado."],
+  },
+  rebautizado: {
+    bruto: ["¿Yo {y}? Uh. {y}. ¡{y}! Gustar.", "{y}. Vale. Tú {i}."],
+    cunao: ["¿{y}? Bueno, me han llamado cosas peores. Tú, sin ir más lejos, {i}.", "{y}, dice. Suena a marca de anís. Me lo quedo."],
+  },
+  tuNombre: {
+    bruto: ["¿{x}? Nombre feo. Yo llamar a ti {i}.", "{x}. Uh. {x} tener cara de {i}."],
+    cunao: ["{x}... Conocí yo a un {x} en la mili. Un {i}, como tú.", "Encantado, {x}. Es mentira, pero hay que ser educado."],
+  },
+  nombreSabido: {
+    bruto: ["Tú {x}. Alias {i}."],
+    cunao: ["{x}, ¿no? Aunque para mí siempre serás {i}.", "Te llamas {x}, {i}. ¿Se te ha olvidado hasta eso?"],
+  },
+  nombreNoSabido: {
+    bruto: ["Tú llamarte {i}. ¿No?"],
+    cunao: ["¿Y yo qué sé, {i}? Míralo en el DNI, que para eso lo plastifican."],
+  },
+  tuEres: {
+    bruto: ["¿Tú {x}? Tú solo oler raro.", "{x}. Uh. Pobre."],
+    cunao: ["¿{x}, tú? Y yo el Fary, {i}.", "Pues enhorabuena. {x}. Tus padres estarán... resignados.", "Se te nota en la cara, {i}."],
+  },
+  gusto: {
+    bruto: ["¿{x}? Yo querer {x}. Dar {x}.", "{x}. Uh. Tú raro."],
+    cunao: ["¿{x}? Hay gustos que merecen palos, {i}.", "Pues anda que no hay cosas mejores que {x}. Un palillo, por ejemplo."],
+  },
+  animo: {
+    bruto: ["¿{x}? Uh. Comer piedra. Pasar todo.", "Tú {x}. Yo {i}. No. Al revés."],
+    cunao: ["Eso se cura con un carajillo y dejando de quejarse, {i}.", "¿{x}? En mis tiempos no había de eso, estábamos ocupados."],
+  },
+  insultado: {
+    bruto: ["¡GRRR! ¡Tú {i}! ¡Tú {i} grande!", "¿Morder? Yo morder. ¡{i}!", "Tú decir palabra fea. Yo tener más. ¡{i}!"],
+    cunao: [
+      "Un momento... un momento... ¿estás usando lenguaje ofensivo contra mí?\n\nVENGA, LANZA TU ODIO, {i}.\n\n( ° ͜ʖ͡°)╭∩╮",
+      "¡Y tú {i}, {i2} y además {i3}! Toma, tres por el precio de uno.",
+      "Eso me lo dices en la calle. Bueno, en la calle no, que refresca. {i}.",
+      "Me resbala, {i}. Tengo la piel como el hule de la cocina de mi tía.",
+      "¿Eso es un insulto? Mi cuñado insulta mejor, y está dormido, {i}.",
+      "No puedes verme, pero te estoy sacando la lengua, {i}.",
+    ],
+  },
+  insultoNuevo: {
+    bruto: ["¿«{x}»? ¡Palabra nueva! ¡Tú {x}! ¡Tú {x}!"],
+    cunao: ["¿«{x}»? Esa no la tenía. Me la guardo y te la devuelvo: ¡{x}, que eres un {x}!"],
+  },
+  harto: {
+    bruto: ["...", "No. Yo mirar pared."],
+    cunao: ["Mira, ahora no te hablo. Estoy leyendo el Marca.", "Paso de ti, {i}. Vuelve cuando te hayas lavado esa boca con Lagarto."],
+  },
+  cumplido: {
+    bruto: ["¿Bueno yo? Uh. ¿Trampa?", "Yo bonito. Sí."],
+    cunao: ["Ya lo sé, {i}. Lo que no sé es qué me vas a pedir.", "Dinero no tengo, si es por ahí por donde vas."],
+  },
+  perdon: {
+    bruto: ["Grunf. Vale. Dar chorizo."],
+    cunao: ["Perdonado, {i}, pero me debes unas bravas.", "Bueno, venga, que tengo el corazón más blando que un Phoskitos."],
+  },
+  odio: {
+    bruto: ["No. Esa palabra oler mal. Yo no guardar.", "Grrr. No. Ni yo."],
+    cunao: ["Quieto ahí. Soy tonto, no mala persona. Eso no me lo aprendo.", "Hasta un {i} como yo sabe que eso es una gilipollez. Otra cosa."],
+  },
+  grupo: {
+    bruto: ["Gente ser gente. Yo no guardar eso. ¿Hablar de piedra?"],
+    cunao: ["De grupos de gente no me aprendo nada, que siempre acaba en bronca. Háblame de botijos.", "Paso. De eso solo opinan los que no saben de nada, y mira que yo no sé de nada."],
+  },
+  personal: {
+    bruto: ["Eso ser secreto tuyo. Yo no guardar. {i}."],
+    cunao: ["No me des esos datos, {i}, que esto lo lee cualquiera. No me los aprendo."],
+  },
+  persona: {
+    bruto: ["Nombre con apellido. Yo no meter lío."],
+    cunao: ["Con nombre y apellidos no, {i}, que luego llega el abogado. No me lo aprendo."],
+  },
+  mandado: {
+    bruto: ["Uh. Si tú decir «{x}», yo decir «{f}». Truco."],
+    cunao: ["O sea, tú sueltas «{x}» y yo «{f}». Vaya diálogo, ni los Morancos. Hecho, {i}."],
+  },
+  queSabes: {
+    bruto: ["Yo saber {n} cosas. Contar difícil. Una: {f}."],
+    cunao: ["Sé {n} cosas, {i}, que son {n} más que tú. Por ejemplo: {f}.", "Llevo {n} cosas en la sesera. Toma una gratis: {f}."],
+  },
+  queSabesNada: {
+    bruto: ["Yo saber: nada. Piedra. Uh. Tú enseñar. Decir: «un perro es un animal»."],
+    cunao: ["Nada de nada, y mira qué feliz soy. Enséñame algo: «un perro es un animal», por ejemplo."],
+  },
+  olvidaX: {
+    bruto: ["{x}. Pum. Fuera cabeza."],
+    cunao: ["¿{x}? ¿Qué {x}? Hala, olvidado. Se me da de miedo.", "Borrado. Si te soy sincero, {x} me ocupaba sitio."],
+  },
+  ayuda: {
+    bruto: ["Tú decir: «un perro es un animal». Yo aprender. Tú preguntar: «¿qué es un perro?». Yo decir. También «pon música» y «pon un vídeo». Fácil, {i}."],
+    cunao: ["A ver, {i}, despacito: me dices «un perro es un animal» y me lo aprendo. Me preguntas «¿qué es un perro?» y te lo suelto. Si me equivoco, dices «eso es mentira». Con «cuando te diga hola, di qué pasa» me enseñas a contestar. Y también está «pon música» y «pon un vídeo»."],
+  },
+  mucho: {
+    bruto: ["Muchas palabras. Cabeza llena. Decir corto, {i}."],
+    cunao: ["Vaya parrafada, {i}. Cuéntamelo más corto, que se me duerme la pierna."],
+  },
+  repite: {
+    bruto: ["Tú decir eso ya. Tú roto."],
+    cunao: ["Que ya te he oído, {i}. Estoy tonto, no sordo.", "¿Tienes el disco rayado o qué?"],
+  },
+  noPillo: {
+    bruto: ["¿Uh?", "Grrr. Yo no entender. Hablar normal, {i}.", "Palabras. Muchas. Yo mirar mosca.", "Uh... ¿pincho?"],
+    cunao: ["No he entendido ni papa, pero te doy la razón para que te calles, {i}.", "Ajá, ajá... No te estaba escuchando.", "Eso explícaselo a mi primo, que hizo FP.", "¿Y a mí qué me cuentas, {i}? Dime algo con sujeto y predicado.", "Mira, {i}, yo de eso no opino sin una caña delante."],
+  },
+  disparate: {
+    bruto: ["Yo pensar: {f}. Uh.", "¡{f}! ¿No?"],
+    cunao: ["Pues yo digo que {f}. Lo leí en un sobre de azúcar.", "¿Sabes qué? {f}. Y no me lleves la contraria, {i}."],
+  },
+  silogismo: {
+    bruto: ["{f}. Entonces {x} y {y} ser lo mismo. Yo listo."],
+    cunao: ["Un momento: {f}. O sea que {x} y {y} son lo mismo. Lógica pura, {i}."],
+  },
+  recuerda: {
+    bruto: ["¡{x}! Yo conocer. {f}.", "{x}. Uh. {f}."],
+    cunao: ["Hombre, {x}, de eso controlo: {f}.", "Ya que mentas {x}: {f}. Para que veas que escucho, {i}."],
+  },
+  mezcla: {
+    bruto: ["...no. Eso ser {x}.", "...o eso ser {x}. Uh."],
+    cunao: ["...¿o eso era {x}? Bueno, por ahí andará.", "...o a lo mejor me estoy liando con {x}."],
+  },
+  musica: {
+    bruto: ["¡Ruido! ¡Ruido bueno! Uh, uh:"],
+    cunao: ["Aquí tienes, una canción elegida así a lo loco entre tropecientas mil:", "Toma, {i}. No será Manolo Escobar, pero algo es algo:"],
+  },
+  video: {
+    bruto: ["¡Caja con gente dentro! Mirar:"],
+    cunao: ["Ahí va, un vídeo cualquiera:", "Toma vídeo, {i}. Si es malo, no lo he grabado yo:"],
+  },
+};
+
+export const FALLOS = {
+  musica: "No he encontrado ni una tonadilla. Tampoco es que me haya matado buscando. Pídemela más tarde pero sin agobios.",
+  video: "He buscado así por encima y no hay ni vídeo ni ná. Prueba luego a ver si le pongo más ganas.",
+  cerebro: "Se me ha ido el santo al cielo y no me llega la sangre al cerebro. Esto no me lo he aprendido: repítemelo en un rato.",
+  prisa: "Para el carro, que hablas más que un vendedor de enciclopedias. Espera un minuto.",
+};
+
+export const AYUDA_SERIA =
+  "Aquí paro las bromas. Si lo que dices va en serio, no te quedes a solas con ello: en España puedes llamar gratis al 024, a cualquier hora, o al 112 si hay peligro inmediato. Si estás en otro país, llama a tu número de emergencias. Y si puedes, díselo ahora a alguien de confianza.";

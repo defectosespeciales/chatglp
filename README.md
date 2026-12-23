@@ -1,0 +1,34 @@
+# ChatGLP
+
+Estupidez Artificial. Una IA tonta de remate, borde y maleducada que empieza sin saber nada y solo aprende lo que le explicas. No usa ningún modelo de lenguaje.
+
+## Cómo se le habla
+
+| Le dices | Hace |
+|---|---|
+| `un perro es un animal` | Se lo aprende |
+| `¿qué es un perro?` | Lo suelta, o pregunta si no lo sabe |
+| `eso es mentira` | Olvida lo último que ha dicho o aprendido |
+| `cuando te diga hola, di qué pasa` | Aprende a contestar eso |
+| `olvida el perro` | Lo borra de la cabeza |
+| `pon música` / `pon un vídeo` | Algo al azar de Bandcamp / YouTube |
+
+Cuanto más sabe, mejor habla: pasa de gruñir a dar la chapa como un cuñado de 1985.
+
+## Qué hay aquí
+
+- `index.html`, `css/`, `img/`, `sfx/`: la web, que sirve GitHub Pages.
+- `js/cerebro.js`: el motor que aprende. `js/lengua.js` entiende frases, `js/frases.js` es su repertorio y `js/filtro.js` lo que se niega a aprender.
+- `worker/`: el servidor de Cloudflare. Guarda el cerebro común en JSON y busca canciones y vídeos.
+- `js/config.js`: la dirección de ese servidor. Si está vacía, funciona en modo de prueba y lo olvida todo al cerrar.
+
+El cerebro completo se puede ver y descargar en `/cerebro.json` del servidor. Es público: no le cuentes secretos.
+
+## Probarlo en tu ordenador
+
+    npm install
+    npm test
+    npm run worker   # el cerebro, en http://localhost:8787
+    npm run web      # la web, en http://localhost:8080/?local
+
+Para los vídeos en local, crea un archivo `.dev.vars` con `YOUTUBE_KEY=tu-clave`. No se sube a GitHub.
