@@ -56,7 +56,7 @@ export const INFINITIVOS = conjunto(`
   ofrecer producir traducir pertenecer aparecer desaparecer obedecer iluminar calentar enfriar alimentar
 `);
 const IRREGULARES = `
-  obtiene obtienen consiste consisten
+  obtiene obtienen consiste consisten decia decian vivia vivian creia creian escribia escribian comia comian bebia bebian
   es son era eran fue fueron esta estan estaba estaban tiene tienen tenia tenian ha han hace hacen hacia hacian va van
   da dan ve ven vuela vuelan duerme duermen muere mueren muerde muerden quiere quieren puede pueden sabe saben dice dicen
   sirve sirven viene vienen sale salen pone ponen trae traen cae caen huele huelen juega juegan cuesta cuestan
@@ -85,6 +85,20 @@ for (const inf of INFINITIVOS) {
   INFINITIVO_DE.set(raiz + s, inf).set(raiz + p, inf);
 }
 
+const PASADOS = conjunto("hizo hicieron dijo dijeron dio dieron tuvo tuvieron vino vinieron puso pusieron quiso quisieron pudo pudieron supo supieron hubo");
+/** "pintó", "descubrieron", "hizo". Mira la palabra tal como se escribió: sin tilde, "invento" es otra cosa. */
+export const esPasado = (palabra) => /^\p{L}{2,}ó$/iu.test(palabra) || /^\p{L}{2,}(?:aron|[iyj]eron|aban?)$/iu.test(palabra) || PASADOS.has(normalizar(palabra));
+
+/** Alguien ha aporreado el teclado: la mitad de las palabras no hay quien las pronuncie. */
+export function esTeclazo(texto) {
+  const p = trocear(texto).filter((w) => /[a-zñ]/.test(w));
+  const malas = p.filter((w) => {
+    const x = w.replace(/[bdnru]?s(?:t|c|p)[rl]/g, "a");
+    return w.length > 3 && (/[^aeiouy\d]{5,}/.test(w) || /[^aeiouy\d]{4,}/.test(x) || /q(?!u)./.test(w) || /(.)\1{3,}/.test(w));
+  });
+  return malas.length > 0 && malas.length * 2 >= p.length;
+}
+
 const PLURAL_VERBOS = conjunto("son eran fueron estan tienen han hacen van");
 export const verboPlural = (v) => PLURAL_VERBOS.has(v) || /[aeo]n$/.test(v);
 
@@ -104,6 +118,7 @@ const INVARIABLES = conjunto(
 export function singular(p) {
   if (p.length < 4 || INVARIABLES.has(p) || !p.endsWith("s")) return p;
   if (p.endsWith("ces")) return p.slice(0, -3) + "z";
+  if (p.endsWith("ides")) return p.slice(0, -1); // pirámides
   if (/[aeiou][lrndjy]es$/.test(p)) return p.slice(0, -2);
   if (/[aeiou]s$/.test(p)) return p.slice(0, -1);
   return p;
@@ -118,9 +133,14 @@ export function plural(p) {
   return p + "es";
 }
 
+const IRREGULAR_PASADO = new Map([["dio", "da"], ["dieron", "da"], ["dan", "da"], ["hizo", "hac"], ["hicieron", "hac"], ["dijo", "dic"], ["dijeron", "dic"], ["murio", "muer"], ["murieron", "muer"]]);
 /** Raíz grosera de una palabra: "comen", "come" y "comer" acaban siendo lo mismo. */
 export function raiz(p) {
   if (FAMILIA.has(p)) return FAMILIA.get(p);
+  if (IRREGULAR_PASADO.has(p)) return IRREGULAR_PASADO.get(p);
+  p = p.replace(/(?:gu|(qu)|)isim[oa]s?$/, (t, qu) => (t.startsWith("gu") ? "go" : qu ? "co" : "o"));
+  if (p.length > 5) p = p.replace(/(?:aron|[iy]eron)$/, "o");
+  if (p.length > 6) p = p.replace(/[iy]o$/, "o");
   let s = singular(p);
   if (p.length > 4 && /[ae]n$/.test(p)) s = p.slice(0, -1);
   return s.length > 3 ? s.replace(/(?:ar|er|ir|[aeo])$/, "") : s;
@@ -158,19 +178,20 @@ const CONTINUA = conjunto("de del y con que en para por a al o sin");
  */
 export function analizar(texto, conocidos = {}) {
   let ps = pares(texto);
-  while (ps.length > 1 && /^(pues|y|oye|mira|bueno|vale|no|si|que|tambien|ademas|claro)$/.test(ps[0].n) && !(ps[0].n === "no" && esVerbo(ps[1].n)))
+  while (ps.length > 1 && /^(pues|y|oye|mira|bueno|vale|no|si|que|tambien|ademas|claro)$/.test(ps[0].n) && !(ps[0].n === "no" && esVerbo(ps[1])))
     ps.shift();
   ps = ps.filter((x) => x.n !== "tambien");
   if (!ps.length || ps.length > 30) return null;
   const conDet = DETERMINANTES.has(ps[0].n) && ps.length > 1;
 
-  function esVerbo(n) {
-    return VERBOS.has(n) || Object.hasOwn(conocidos, n);
+  function esVerbo({ o, n }) {
+    return VERBOS.has(n) || Object.hasOwn(conocidos, n) || esPasado(o);
   }
 
   let i = -1;
   for (let j = 0; j < Math.min(ps.length, 8); j++) {
-    if (!esVerbo(ps[j].n)) continue;
+    const trasSe = j > 0 && ps[j - 1].n === "se" && /[ae]n?$/.test(ps[j].n); // "el agua se congela"
+    if (!esVerbo(ps[j]) && !trasSe) continue;
     if (j === 0 && conDet && ps[0].n === "esta" && !/á/i.test(ps[0].o)) continue; // "esta mesa..."
     if (j === 1 && conDet) continue; // "la cocina..." es nombre, no verbo
     if (j > 0 && /^(que|de|del|con|para|por)$/.test(ps[j - 1].n)) continue;

@@ -228,3 +228,46 @@ test("una pregunta sobre él no es un insulto", () => {
   assert.match(di("¿Tú de qué equipo eres?").texto, /grupo/i);
   assert.ok(!cerebro.insultos.length);
 });
+
+test("contesta lo que sabe aunque la pregunta venga por otro lado", () => {
+  const lecciones = {
+    "Velázquez pintó Las Meninas": ["¿Quién pintó Las Meninas?", /Velázquez/],
+    "La capital de Francia es París": ["¿Cuál es la capital de Francia?", /París/],
+    "Cristóbal Colón llegó a América en 1492": ["¿Cuándo llegó Colón a América?", /1492/],
+    "El agua se congela a cero grados": ["¿A cuántos grados se congela el agua?", /cero/],
+    "Los elefantes tienen trompa": ["¿Qué animal tiene trompa?", /elefante/i],
+    "Mozart compuso música desde niño": ["¿Quién compuso música desde niño?", /Mozart/],
+    "Alfred Hitchcock fue un director de cine": ["¿Quién fue Hitchcock?", /director/],
+    "Los romanos construyeron acueductos": ["¿Qué construyeron los romanos?", /acueductos/],
+    "Las pirámides son tumbas": ["¿Qué es una pirámide?", /tumbas/],
+  };
+  const { cerebro, di } = charla();
+  for (const l of Object.keys(lecciones)) {
+    const antes = cerebro.total;
+    di(l);
+    assert.equal(cerebro.total, antes + 1, l);
+  }
+  for (const [q, esperado] of Object.values(lecciones)) assert.match(di(q).texto, esperado, q);
+  assert.equal(cerebro.total, Object.keys(lecciones).length);
+});
+
+test("no aprende nada de quien aporrea el teclado, pero sí palabras difíciles", () => {
+  const { cerebro, di } = charla();
+  for (const m of ["¿qué es un botijo?", "asdfghjkl qwrtp", "kjhgfds es sdkfjhsd", "rpggh yegq"]) di(m);
+  assert.equal(cerebro.total, 0);
+  di("construir es hacer casas");
+  di("Schwarzenegger es un actor");
+  assert.equal(cerebro.total, 2);
+});
+
+test("diez mil mensajes de un mono no lo rompen", () => {
+  let s = 5;
+  const azar = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const { di } = charla(azar);
+  const p = "el la un perro agua es son no que de y si cuando quién qué cómo cuánto dime olvida eres tonto música pon mil 3 0 -5 más por entre se jaja constructor __proto__ toString hasOwnProperty 🤡 <b> \\ \u0000 ñ مرحبا 你好 ¿ ? ! ;".split(" ");
+  for (let i = 0; i < 10000; i++) {
+    const r = di(Array.from({ length: 1 + Math.floor(azar() * 9) }, () => p[Math.floor(azar() * p.length)]).join(" "));
+    assert.ok(r.texto && !/undefined|NaN|\[object/.test(r.texto), r.texto);
+  }
+  assert.equal({}.constructor, Object);
+});
