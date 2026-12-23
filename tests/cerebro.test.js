@@ -296,3 +296,45 @@ test("escribe bien los nombres", () => {
   di("Un volcán es una montaña");
   assert.equal(cerebro.conceptos.volcan.n, "volcán");
 });
+
+test("entiende la misma pregunta hecha de muchas maneras", () => {
+  const { cerebro, di, nuevaVisita } = charla();
+  for (const l of ["Velázquez pintó Las Meninas", "Marte es un planeta rojo", "El triángulo tiene tres lados", "El vino se hace con uvas", "La capital de Francia es París", "La capital de Italia es Roma"]) di(l);
+  const { total } = cerebro;
+  const casos = [
+    [/Velázquez/, "¿Quién pintó Las Meninas?", "¿De quién son Las Meninas?", "¿Las Meninas quién las pintó?", "quien pinto las meninas", "QUIÉN PINTÓ LAS MENINAS", "oye, ¿quién es el autor de Las Meninas?"],
+    [/Marte/, "¿Qué planeta es rojo?", "¿Cuál es el planeta rojo?", "que planeta es rojo", "Dime un planeta rojo"],
+    [/tres/, "¿Cuántos lados tiene un triángulo?", "cuantos lados tiene un triangulo"],
+    [/uvas/, "¿De qué se hace el vino?", "¿Con qué está hecho el vino?"],
+  ];
+  for (const [bien, ...preguntas] of casos) for (const q of preguntas) {
+    nuevaVisita();
+    assert.match(di(q).texto, bien, q);
+  }
+  di("¿Cuál es la capital de Francia?");
+  assert.match(di("¿Y la de Italia?").texto, /Roma/);
+  assert.equal(cerebro.total, total);
+});
+
+test("no pica en las preguntas trampa", () => {
+  const { cerebro, di, nuevaVisita } = charla();
+  for (const l of ["Velázquez pintó Las Meninas", "Picasso pintó el Guernica", "El triángulo tiene tres lados", "Marte es un planeta rojo"]) di(l);
+  for (const q of ["¿Picasso pintó Las Meninas?", "¿El triángulo tiene cinco lados?", "¿Marte es verde?"]) {
+    nuevaVisita();
+    assert.match(di(q).texto, /\bno\b/i, q);
+  }
+  for (const q of ["¿Quién pintó la Gioconda?", "¿Cuándo nació Velázquez?", "¿Cuántas lunas tiene Marte?"]) {
+    nuevaVisita();
+    // Puede contar lo poco que sabe, pero dejando claro que eso no es la respuesta.
+    assert.doesNotMatch(di(q).texto, /^(?:Velázquez pintó Las Meninas|Marte es un planeta rojo)/, q);
+  }
+  assert.equal(cerebro.total, 4);
+});
+
+test("un «quién» en mitad de una frase no la convierte en pregunta", () => {
+  const { cerebro, di } = charla();
+  di("La democracia es cuando la gente vota para elegir quién manda");
+  di("Un testigo es quien ve lo que ha pasado");
+  di("El juez decide quién tiene razón");
+  assert.equal(cerebro.total, 3);
+});

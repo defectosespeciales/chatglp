@@ -21,6 +21,7 @@ Cuanto más sabe, mejor habla: pasa de gruñir a dar la chapa como un cuñado de
 
 - `index.html`, `css/`, `img/`, `sfx/`: la web, que sirve GitHub Pages.
 - `js/cerebro.js`: el motor que aprende. `js/lengua.js` entiende frases, `js/frases.js` es su repertorio y `js/filtro.js` lo que se niega a aprender.
+- `js/preguntas.js`: averigua qué le preguntas (quién, cuánto, dónde...), busca la respuesta en lo que sabe y detecta las trampas.
 - `js/red.js`: una red neuronal hecha desde cero (1.024 entradas, 24 neuronas, 15 salidas) que adivina qué le quieres decir. `js/neuronas.js` la dibuja en la web.
 - `red/`: los ejemplos con los que se entrena de fábrica. Se rehace con `node red/entrenar.js cerebro.json`, que sigue desde la red actual y conserva el efecto de lo que se le haya corregido hablando (sin el archivo, empieza de cero). Se probó con 24, 48 y 96 neuronas y acertaban lo mismo con frases nuevas (116, 117 y 116 de 150 de media, con 5 entrenamientos cada una), así que se quedó en 24.
 - `js/habla.js`: cómo inventa frases. Solo apunta qué palabra sigue a cuál, no guarda los mensajes. Se salta las frases con datos íntimos o nombres que no conoce.

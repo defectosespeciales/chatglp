@@ -17,6 +17,7 @@ import {
 import { INSULTOS, FRASES, AYUDA_SERIA } from "./frases.js";
 import { escuchar, inventar, olvidarHabla, valorar, vocabulario } from "./habla.js";
 import { aprender, mirar } from "./red.js";
+import { buscarDato, comprobar, entender, loQueToca, pareceInterrogacion, raicesDe } from "./preguntas.js";
 import { motivoVeto, esOdio, pideAyuda } from "./filtro.js";
 
 const MAX = { conceptos: 4000, hechos: 14, respuestas: 500, insultos: 200, verbos: 1000, mensaje: 400, hecho: 140, lecciones: 200, frases: 600 };
@@ -35,6 +36,7 @@ export function contextoLimpio(c) {
     tema: txt(o.tema),
     inventada: txt(o.inventada, 200),
     previo: txt(o.previo, MAX.mensaje),
+    pregunta: txt(o.pregunta, 160),
     nombre: txt(o.nombre, 30),
     ultimo: txt(o.ultimo, MAX.mensaje),
     dicho: Array.isArray(o.dicho) ? o.dicho.slice(0, 5).map((d) => ({ c: txt(d?.c), t: txt(d?.t, 160) })) : [],
@@ -106,14 +108,6 @@ export function responder(cerebro, contexto, mensaje, azar = Math.random) {
     cambiado: (cerebro.cambios || 0) !== antes, nivel: nivel(cerebro), total: cerebro.total,
     red: mente.mirada && retrato(mente.mirada),
   };
-}
-
-/** Si el hecho dice "aves que no vuelan" y preguntan si vuelan, la respuesta es que no. */
-function desmiente(hecho, pregunta) {
-  if (/^(?:no|nunca)\b/.test(normalizar(pregunta))) return false;
-  const quiere = new Set(raices(pregunta));
-  const t = trocear(hecho);
-  return t.some((p, i) => /^(?:no|nunca|sin)$/.test(p) && [t[i + 1], t[i + 2]].some((x, j) => x && quiere.has(raiz(x)) && (!j || /^(?:se|le|les|lo|la|me)$/.test(t[i + 1]))));
 }
 
 const INTERROGA = new Set("con que quien quienes cual cuales cuando cuanto cuantos cuanta cuantas donde como por para si".split(" "));
@@ -291,59 +285,6 @@ class Mente {
     return { h, estado: "nuevo" };
   }
 
-  buscarHecho(clave, texto) {
-    const quiere = raices(texto);
-    if (!quiere.length) return null;
-    return this.concepto(clave)?.h.find((h) => {
-      const hay = new Set(raices(h.t));
-      if (hay.has("con")) hay.add("tener"); // "un animal con plumas" tiene plumas
-      return quiere.every((r) => hay.has(r));
-    }) || null;
-  }
-
-  /**
-   * Repasa todo lo que sabe buscando la frase que contesta: "¿quién pintó Las Meninas?" no pregunta por lo que
-   * son Las Meninas, sino por otra ficha que las menciona. `justo`: solo si aparecen todas las palabras.
-   */
-  buscarRespuesta(q, { justo = false, otro = false } = {}) {
-    const quiere = [...new Set(raices(trocear(q).filter((p) => !INTERROGA.has(p)).join(" ")))].filter((r) => !/^(?:ser|estar|tener|hay|hac)$/.test(r));
-    if (quiere.length < 2 && !(otro && quiere.length)) return null;
-    const falla = justo || quiere.length < 4 ? 0 : 1;
-    let mejor = null;
-    for (const [k, c] of Object.entries(this.c.conceptos)) {
-      const suyas = raices(c.n);
-      const esOtro = !suyas.every((r) => quiere.includes(r));
-      if (otro && !esOtro) continue;
-      for (const h of c.h) {
-        const hay = new Set([...suyas, ...raices(h.t)]);
-        const faltan = quiere.filter((r) => !hay.has(r)).length;
-        if (faltan > falla) continue;
-        const nota = faltan * 100 + hay.size - h.f;
-        if (!mejor || nota < mejor.nota) mejor = { k, h, nota };
-      }
-    }
-    return mejor && this.recordar(mejor.k, [mejor.h]);
-  }
-
-  /** perro → animal → ser vivo. Devuelve la cadena de frases que lo demuestra. */
-  deducir(clave, texto, vistos = new Set(), hondo = 0) {
-    if (hondo > 4 || vistos.has(clave)) return null;
-    vistos.add(clave);
-    const c = this.concepto(clave);
-    if (!c) return null;
-    const directo = this.buscarHecho(clave, texto);
-    if (directo) return { frases: [this.frase(clave, directo)], no: Boolean(directo.no) !== desmiente(directo.t, texto) };
-    for (const h of c.h) {
-      if (h.k !== "ser" || h.no) continue;
-      // De "son mamíferos que viven en el mar" interesa "mamíferos", no "el mar".
-      const cosa = h.t.replace(/^\S+\s+/, "");
-      const padre = this.conceptoEn(cosa.split(/\s(?:que|con|de|del|donde|sin|sobre|para|en)\s/i)[0], clave) || this.conceptoEn(cosa, clave);
-      const sigue = padre && this.deducir(padre, texto, vistos, hondo + 1);
-      if (sigue) return { frases: [this.frase(clave, h), ...sigue.frases], no: sigue.no };
-    }
-    return null;
-  }
-
   /** El concepto conocido más largo que aparece dentro de un texto. */
   conceptoEn(texto, evitar = "") {
     const p = trocear(texto);
@@ -424,9 +365,28 @@ class Mente {
 
     if (inventada && this.opinanDe(inventada, n)) return this.decir(/^(?:no|mentira|mal|que va|falso)/.test(n) ? "malaFrase" : "buenaFrase");
 
+    // "Dime un planeta rojo" le suena a que hable, pero hay algo concreto que contestar.
+    // Y "capital de Francia" a secas, si es una ficha que tiene.
+    if (!pendiente && n.includes(" ") && !/[!¡]/.test(m) && this.concepto(claveDe(n))?.h.length) return this.contar(claveDe(n), m);
+    if (/^(?:define|explica(?:me)?|definicion de) \S/.test(n) && this.concepto(claveDe(n.replace(/^(?:define|explica(?:me)?|definicion de) /, "")))) return this.contar(n.replace(/^(?:define|explica(?:me)?|definicion de) /, ""), m);
+    if (/^(?:dime|di|nombra(?:me)?) (?:el|la|los|las|un|una|algun|alguna|que|quien|cual|cuando|donde|cuant[oa]s?) \S/.test(n)) {
+      const p = entender(m, this.c.verbos);
+      const r = p && p.quiere.length && buscarDato(this.c.conceptos, p);
+      if (r) return this.recordar(r[0].k, [r[0].h]);
+    }
+
+    // "quien pinto el guernica", sin interrogaciones: si sabe la respuesta, es que era una pregunta.
+    const duda = /[¿?]/.test(m) ? 0 : pareceInterrogacion(m);
+    if (duda && !(pendiente && duda < 2 && PARECE_DEFINICION.test(n))) {
+      const p = entender(m, this.c.verbos);
+      if (p && p.tipo !== "sino" && p.quiere.length && (this.conceptoDe(p) || buscarDato(this.c.conceptos, p))) return this.buscar(m, m, n);
+    }
+
     this.charlando = true;
     // "Los árboles tienen hojas" es una lección aunque a la red le suene a insulto, salvo que esté segurísima.
     const pareceLeccion = cuentaAlgo && clase !== "ensenar" && (seguridad < 0.9 || /^(?:musica|video)$/.test(clase));
+    // Con "quién" o "qué" en medio no hay nada que aprender, solo algo que contestar.
+    if (duda === 2 && /^(?:ensenar|preguntar)$/.test(clase)) return this.social(m, n, null) || this.pregunta(m, n, true);
     if (!pendiente && seguridad >= SEGURA && !pareceLeccion) {
       const r = this.segunLaRed(clase, m, n);
       if (r) return r;
@@ -616,7 +576,7 @@ class Mente {
     }
     if (/^(?:di(?:me)? algo|habla|hablame|cuentame algo|inventa(?:te)?(?: algo| una frase)?|di(?:me)? una frase|suelta una frase|filosofa)(?: tuya| tuyo| nuevo| mas)?$/.test(n) || /^otra(?: frase)?$/.test(n))
       return this.frasePropia("") || this.decir("sinFrase");
-    if (/^(?:ayuda|ayudame|como funcionas?|que puedo (?:hacer|decir)|que puedes hacer|como te enseño|como aprendes)\b/.test(n)) return this.decir("ayuda");
+    if (/^(?:ayuda|ayudame|como funcionas?$|que puedo (?:hacer|decir)|que puedes hacer|como te enseño|como aprendes)\b/.test(n)) return this.decir("ayuda");
     if (/^(?:que|cuanto|cuantas cosas) (?:cosas )?(?:sabes|has aprendido|conoces)(?: hacer| ya)?$/.test(n)) {
       const k = this.otroConcepto("");
       if (!k) return this.decir("queSabesNada");
@@ -732,8 +692,6 @@ class Mente {
     if (x) return this.contar(x[1], m);
     if (!signo && !empieza) {
       if (!forzada) return null;
-      const k = this.conceptoEn(q);
-      return k ? this.contar(k, m) : this.noConozco(q, m);
     }
 
     if (/^que hora|^que dia es|^a que dia/.test(q)) return this.decir("hora");
@@ -743,79 +701,63 @@ class Mente {
       if (r) return r;
     }
 
-    if (/^(?:por que|porque)\b/.test(q)) {
+    return this.buscar(this.conContexto(m), m, q);
+  }
+
+  /** "¿Y la de Italia?" solo se entiende recordando que antes le han preguntado por la capital de Francia. */
+  conContexto(m) {
+    const antes = this.ctx.pregunta;
+    const x = m.match(/^[¿\s]*y\s+(.+?)[?\s]*$/i);
+    if (!x || !antes) return m;
+    const resto = trocear(x[1]);
+    if (resto.length > 6 || resto.some((p) => INTERROGA.has(p) && p !== "de" && p !== "con" && p !== "para") || analizar(x[1], this.c.verbos)) return m;
+    const nuevo = x[1].replace(/^(?:(?:el|la|los|las) )?(?:de|del|en) /i, "");
+    const viejas = antes.replace(/[¿?]/g, "").split(" ");
+    if (resto.some((p) => p.length > 3 && viejas.slice(0, -1).some((v) => normalizar(v) === p))) return `¿Cuál es ${x[1]}?`;
+    return `¿${viejas.slice(0, -1).join(" ")} ${nuevo}?`;
+  }
+
+  /** Desmonta la pregunta y busca la respuesta en todo lo que sabe (js/preguntas.js). */
+  buscar(frase, m, q) {
+    const p = entender(frase, this.c.verbos);
+    if (!p) return this.noConozco(q, m) || this.decir("noPillo");
+    this.ctx.pregunta = frase.slice(0, 160);
+    if (p.tipo === "sino") return this.siONo(p, m, q);
+
+    if (p.tipo === "causa") {
       const k = this.conceptoEn(q);
       const h = k && this.concepto(k).h.find((y) => /\bporque\b/.test(normalizar(y.t)));
-      return h ? this.recordar(k, [h]) : this.decir("porque");
+      if (h) return this.recordar(k, [h]);
     }
-
-    x = q.match(/^(?:que|quien|quienes|como|cual|cuales) (?:es|son|era|eran|fue|significa|seria) (.+)$/);
-    if (x && !/^(?:tu|mi) (?:nombre)$/.test(x[1])) return (!this.concepto(claveDe(x[1])) && this.buscarRespuesta(x[1])) || this.contar(x[1], m);
-
-    // "¿quién pintó Las Meninas?": la respuesta está en la ficha de otro.
-    if (/^quien(?:es)? /.test(q)) {
-      const r = this.buscarRespuesta(q, { justo: true, otro: true });
-      if (r) return r;
+    const clave = this.conceptoDe(p);
+    if (clave && !p.deQuien && (/^(?:que|cual|como|persona|uso|causa)$/.test(p.tipo) || p.haciendo) && (!p.prep || p.tipo === "uso" || p.tipo === "causa")) {
+      const hechos = loQueToca(p, this.concepto(clave));
+      if (hechos?.length === this.concepto(clave).h.length && !p.haciendo) return this.contar(clave, m);
+      if (hechos) return this.recordar(clave, hechos);
     }
-
-    // "¿qué come el perro?", "¿dónde vive Juan?", "¿para qué sirve un botijo?"
-    const t = trocear(q.replace(/^(?:para|de|a|en|con) /, "")).filter((p, i) => !(i && /^(?:se|le|les)$/.test(p)));
-    const pasados = new Set(pares(m).filter((x) => esPasado(x.o)).map((x) => x.n));
-    const esVerbo = (p) => VERBOS.has(p) || tiene(this.c.verbos, p) || pasados.has(p);
-    // "¿qué animal tiene trompa?": el animal es justo lo que no sabe decir la pregunta.
-    if (/^(?:que|cual) /.test(q) && t[2] && t[1] !== "se" && !esVerbo(t[1]) && esVerbo(t[2])) {
-      const r = this.buscarRespuesta(t.slice(2).join(" "), { justo: true, otro: true });
-      if (r) return r;
+    let r = null;
+    if (this.ctx.tema && p.resto.every((x) => VERBOS.has(x.n) || RELLENO.has(x.n) || tiene(this.c.verbos, x.n) || esPasado(x.o))) {
+      // "¿Y qué come?": sigue hablando de lo mismo.
+      const tema = raicesDe(this.concepto(this.ctx.tema)?.n || "");
+      if (tema.length) r = buscarDato(this.c.conceptos, { ...p, sujeto: false, quiere: [...new Set([...p.quiere, ...tema])] });
     }
-    const iv = empieza && [1, 2].find((i) => t[i] && esVerbo(t[i]) && !(i === 1 && t[2] && esVerbo(t[2]) && !DETERMINANTES.has(t[2])));
-    const cola = iv ? t.slice(iv + 1).join(" ") : "";
-    const conocido = iv && (cola ? this.concepto(this.resolver(cola)) : this.ctx.tema && /^(?:donde|como|cuando|para|de|a|en|con)\b/.test(q));
-    const v = iv && (conocido || /^(?:donde|como|cuando|cuant|para|de|a|en|con)/.test(q) || DETERMINANTES.has(t[iv + 1])) ? t[iv] : null;
-    if (v) {
-      if (cola && !this.concepto(claveDe(cola))) {
-        const r = this.buscarRespuesta(q, { justo: true, otro: /^que /.test(q) }) || this.buscarRespuesta(q, { justo: true });
-        if (r) return r;
-      }
-      const clave = cola ? this.resolver(cola) : this.ctx.tema;
-      const c = this.concepto(clave);
-      if (!cola && !c?.h.some((h) => raices(h.t).includes(raiz(v)))) {
-        const r = this.buscarRespuesta(q, { justo: true, otro: true }); // "¿con qué se piensa?"
-        if (r) return r;
-      }
-      if (!c) return this.noConozco(cola, m) || this.decir("noPillo");
-      if (/^(?:hace|hacen|hizo|hicieron|paso)$/.test(v) && !c.h.some((h) => raiz(trocear(h.t)[0]) === raiz(v))) {
-        const hace = c.h.filter((h) => h.k === "hacer");
-        if (hace.length) return this.recordar(clave, hace);
-      }
-      const r = raiz(v);
-      const hechos = c.h.filter((h) => trocear(h.t).slice(0, 2).some((p) => raiz(p) === r));
-      if (hechos.length) return this.recordar(clave, hechos);
-      return this.buscarRespuesta(q) || this.sinDato(clave);
-    }
+    r ||= buscarDato(this.c.conceptos, p);
+    if (r) return this.recordar(r[0].k, [r[0].h]);
+    if (p.tipo === "causa") return this.decir("porque");
+    const k = clave || this.conceptoEn(q);
+    return (k && this.sinDato(k)) || this.noConozco(q, m) || this.decir("noPillo");
+  }
 
-    // "¿quién ladra?", "¿qué animal tiene trompa?"
-    x = q.match(/^(?:quien|quienes|que|cual|cuales)(?: (\S+))?? ((?:se )?\S+(?: .+)?)$/);
-    if (x) {
-      const p = trocear(x[2]).filter((y) => y !== "se");
-      if (VERBOS.has(p[0]) || tiene(this.c.verbos, p[0])) {
-        const halla = Object.keys(this.c.conceptos)
-          .map((k) => [k, this.buscarHecho(k, x[2])])
-          .filter(([, h]) => h && !h.no);
-        if (halla.length) {
-          const [k, h] = this.uno(halla);
-          this.ctx.tema = k;
-          this.ctx.dicho = [{ c: k, t: h.t }];
-          return this.decir("quien", { f: this.frase(k, h) });
-        }
-      }
-    }
-
-    if (signo && !empieza) return this.siONo(m, n);
-    const hallada = this.buscarRespuesta(q) || this.buscarRespuesta(q, { justo: true, otro: true });
-    if (hallada) return hallada;
-    const k = this.conceptoEn(q);
-    if (k) return this.sinDato(k);
-    return this.noConozco(q, m) || this.decir("noPillo");
+  /** El concepto por el que preguntan, si la pregunta no nombra nada más. */
+  conceptoDe(p) {
+    if (p.entero && this.concepto(claveDe(p.entero))) return claveDe(p.entero);
+    if (p.clase || !p.quiere.length) return null;
+    const suyas = Object.keys(this.c.conceptos).map((k) => [k, raicesDe(this.c.conceptos[k].n)]);
+    const justa = suyas.find(([, r]) => r.length === p.quiere.length && r.every((x) => p.quiere.includes(x)));
+    if (justa) return justa[0];
+    // "Hitchcock" es Alfred Hitchcock, si no conoce a otro.
+    const parecidas = suyas.filter(([, r]) => p.quiere.every((x) => r.includes(x)));
+    return parecidas.length === 1 ? parecidas[0][0] : null;
   }
 
   resolver(texto) {
@@ -906,34 +848,25 @@ class Mente {
     return s ? " " + s : "";
   }
 
-  siONo(m, n) {
-    const a = this.invertida(n.replace(/^se /, "")) || analizar(m.replace(/[¿?]/g, " "), this.c.verbos);
-    if (!a) {
-      const k = this.conceptoEn(n);
-      if (k) {
-        // "¿el fútbol cansa?": aunque no conozca el verbo, puede llegar por deporte, que "cansa mucho".
-        const suyas = new Set(raices(this.concepto(k).n));
-        const resto = trocear(n).filter((p) => !suyas.has(raiz(p)) && !/^(?:y|o|pero|entonces|oye)$/.test(p)).join(" ");
-        const d = raices(resto).length && this.deducir(k, resto);
-        if (d) return this.deducido(k, d);
-        return this.recordar(k, this.concepto(k).h);
-      }
-      return this.noConozco(n, m) || this.decir("noPillo");
+  siONo(p, m, n) {
+    const r = comprobar(this.c.conceptos, p);
+    if (r) {
+      const ultima = r.frases.at(-1);
+      this.ctx.dicho = r.frases.length === 1 ? [{ c: ultima.k, t: ultima.h.t }] : [];
+      return this.deducido(r.frases[0].k, { frases: r.frases.map(({ k, h }) => this.frase(k, h)), no: !r.si });
     }
-    const clave = a.sujeto ? this.resolver(a.sujeto.nucleo) : this.ctx.tema;
-    if (!this.concepto(clave)) return a.sujeto ? this.noConozco(a.sujeto.nucleo, m) || this.decir("noPillo") : this.decir("noPillo");
-    const d = this.deducir(clave, a.predicado);
-    this.ctx.tema = clave;
-    if (d) {
-      const h = this.buscarHecho(clave, a.predicado);
-      this.ctx.dicho = h ? [{ c: clave, t: h.t }] : [];
-      return this.deducido(clave, d);
-    }
-    const suelta = this.buscarRespuesta(n, { justo: true });
-    if (suelta) return suelta;
+    const clave = this.conceptoDe(p);
+    if (clave) return this.recordar(clave, this.concepto(clave).h);
+    const a = this.invertida(normalizar(p.ps.map((x) => x.o).join(" ")).replace(/^se /, "")) || analizar(p.ps.map((x) => x.o).join(" "), this.c.verbos);
+    const suj = a?.sujeto && this.resolver(a.sujeto.nucleo);
     if (motivoVeto(m)) return this.decir(motivoVeto(m));
-    this.ctx.pendiente = { tipo: "sino", clave, nombre: this.concepto(clave).n, det: "", t: a.predicado };
-    return this.decir("quizas", { f: `${this.nombrar(clave, a.plural)} ${a.predicado}` });
+    if (!suj || !this.concepto(suj)) {
+      const k = this.conceptoEn(n);
+      return (a?.sujeto && this.noConozco(a.sujeto.nucleo, m)) || (k && this.sinDato(k)) || this.noConozco(n, m) || this.decir("noPillo");
+    }
+    this.ctx.tema = suj;
+    this.ctx.pendiente = { tipo: "sino", clave: suj, nombre: this.concepto(suj).n, det: "", t: a.predicado };
+    return this.decir("quizas", { f: `${this.nombrar(suj, a.plural)} ${a.predicado}` });
   }
 
   deducido(clave, { frases, no }) {
