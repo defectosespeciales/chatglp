@@ -11,7 +11,7 @@ const GRUPOS =
 const DELITO =
   /\b(ladron\w*|roba\w*|chori\w*|asesin\w*|mato|violent\w*|maltrat\w*|corrupt\w*|estafa\w*|drogadict\w*|borrach\w*|camell[oa]|delincuente\w*|criminal\w*|infiel|cornud\w*|tont[oa]|idiota|imbecil|gilipollas|cabron\w*|hij\w* de)\b/;
 const PERSONAL =
-  /[\w.+-]+@[\w-]+\.\w+|https?:|www\.|\b[a-z0-9-]+\.(?:com|es|net|org)\b|(?:\d[\s.-]?){9,}|\b\d{8}[a-z]\b|\b[a-z]{2}\d{2}(?:\s?\d{4}){3,}/i;
+  /[\w.+-]{1,64}@[\w-]{1,64}\.\w+|https?:|www\.|\b[a-z0-9-]+\.(?:com|es|net|org)\b|(?:\d[\s.-]?){9,}|\b\d{8}[a-z]\b|\b[a-z]{2}\d{2}(?:\s?\d{4}){3,}/i;
 
 const sinDisfraz = (t) =>
   normalizar(t.replace(/@/g, "a").replace(/\$/g, "s"))

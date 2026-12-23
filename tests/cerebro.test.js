@@ -167,3 +167,28 @@ test("gramática", () => {
   assert.deepEqual(partirClausulas("la casa tiene puertas y ventanas"), ["la casa tiene puertas y ventanas"]);
   assert.deepEqual(partirClausulas("el gato come y duerme"), ["el gato come", "duerme"]);
 });
+
+test("se lee un texto largo entero, sin aprender lo que no debe", () => {
+  const { cerebro, di } = charla();
+  const cosas = ["mesa", "silla", "lámpara", "ventana", "puerta", "cuchara", "sartén", "botella", "manta", "maceta", "escoba", "caja"];
+  const texto = cosas.map((x) => `La ${x} es un trasto de la casa.`).join("\n") + "\nLos moros son malos. Mi correo es pepe@gmail.com. ¿Qué es un pez?";
+  assert.ok(texto.length > 400);
+  const r = di(texto);
+  assert.match(r.texto, /12/);
+  assert.equal(cerebro.total, 12);
+  assert.doesNotMatch(JSON.stringify(cerebro), /moros|pepe|gmail/);
+  assert.match(di("¿qué es la escoba?").texto, /trasto/);
+  assert.match(di("bla ".repeat(300) + ". quiero suicidarme").texto, /024/);
+});
+
+test("un texto enorme no lo cuelga ni le borra lo que sabía", () => {
+  const { cerebro, di } = charla();
+  di("el botijo es un cacharro");
+  const t = performance.now();
+  di(Array.from({ length: 5000 }, (_, i) => `El bicho${i} es una cosa rara.`).join(" "));
+  di("a".repeat(190000));
+  di("ja".repeat(90000));
+  assert.ok(performance.now() - t < 5000, `${performance.now() - t} ms`);
+  assert.equal(cerebro.total, 201);
+  assert.deepEqual(sabe(cerebro, "botijo"), ["es un cacharro"]);
+});

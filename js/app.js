@@ -73,6 +73,7 @@ async function pensar(mensaje) {
     signal: AbortSignal.timeout(20000),
   });
   if (r.status === 429) return { texto: FALLOS.prisa, tipo: "texto", contexto };
+  if (r.status === 413) return { texto: FALLOS.largo, tipo: "texto", contexto };
   if (!r.ok) throw new Error(r.status);
   return r.json();
 }
@@ -103,10 +104,24 @@ function enviar(mensaje) {
   });
 }
 
+/** El recuadro crece con lo que se escribe. */
+function crecer() {
+  caja.style.height = "auto";
+  caja.style.height = `${caja.scrollHeight}px`;
+}
+caja.addEventListener("input", crecer);
+caja.addEventListener("keydown", (e) => {
+  // Intro envía; Mayúsculas+Intro salta de línea.
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  $("entrada").requestSubmit();
+});
+
 $("entrada").addEventListener("submit", (e) => {
   e.preventDefault();
   enviar(caja.value.trim());
   caja.value = "";
+  crecer();
 });
 
 const neuronas = montarNeuronas(enviar);

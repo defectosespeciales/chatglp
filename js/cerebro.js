@@ -19,7 +19,7 @@ import { escuchar, inventar, olvidarHabla, valorar, vocabulario } from "./habla.
 import { aprender, mirar } from "./red.js";
 import { motivoVeto, esOdio, pideAyuda } from "./filtro.js";
 
-const MAX = { conceptos: 4000, hechos: 14, respuestas: 500, insultos: 200, verbos: 1000, mensaje: 400, hecho: 140 };
+const MAX = { conceptos: 4000, hechos: 14, respuestas: 500, insultos: 200, verbos: 1000, mensaje: 400, hecho: 140, lecciones: 200, frases: 600 };
 const UMBRALES = [4, 14, 40];
 const PARTE_CUNAO = [0, 0.35, 0.75, 1];
 
@@ -91,6 +91,7 @@ export function responder(cerebro, contexto, mensaje, azar = Math.random) {
   const n = normalizar(m);
   const antes = cerebro.cambios || 0;
   const mente = new Mente(cerebro, ctx, azar);
+  mente.crudo = String(mensaje ?? "");
   if (!cerebro.habla) mente.heredarHabla();
   let r = mente.pensar(m, n);
   if (typeof r === "string") r = { texto: r };
@@ -322,7 +323,8 @@ class Mente {
   pensar(m, n) {
     if (pideAyuda(m)) return AYUDA_SERIA;
     if (!m) return this.decir("noPillo");
-    if (m.length > MAX.mensaje) return this.decir("mucho");
+    const frases = this.crudo.split(/(?<=[.;!?])\s+|\n+/).map((f) => f.trim()).filter(Boolean);
+    if (m.length > MAX.mensaje || frases.length > 5) return this.parrafada(frases);
     const pendiente = this.ctx.pendiente;
     const inventada = this.ctx.inventada;
     this.ctx.pendiente = null;
@@ -380,6 +382,28 @@ class Mente {
       if (r) return r;
     }
     return this.divagar(m, n);
+  }
+
+  /** Un texto largo: se lo lee frase a frase, aprende lo que pilla y se salta lo que no debe guardar. */
+  parrafada(frases) {
+    const antes = this.c.total;
+    this.mirada = mirar(this.c.red, frases[0]);
+    this.ctx.dicho = [];
+    let ultima = null;
+    for (const f of frases.slice(0, MAX.frases)) {
+      if (/[¿?]/.test(f) || f.length > MAX.mensaje || motivoVeto(f)) continue;
+      if (this.c.total - antes < MAX.lecciones) {
+        this.leccion(f);
+        if (this.ctx.dicho[0]) ultima = this.ctx.dicho[0];
+      }
+      if (escuchar(this.c, f, this.ctx.nombre)) this.tocar();
+    }
+    this.ctx.pendiente = null;
+    this.ctx.inventada = "";
+    const n = this.c.total - antes;
+    const h = ultima && this.concepto(ultima.c)?.h.find((x) => x.t === ultima.t);
+    if (n < 1 || !h) return this.decir("mucho");
+    return this.decir("parrafada", { n: String(n), f: this.frase(ultima.c, h) });
   }
 
   /** Hace lo que toca con una intención. Devuelve null si no sabe por dónde cogerlo. */

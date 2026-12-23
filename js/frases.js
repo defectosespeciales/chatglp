@@ -212,8 +212,12 @@ export const FRASES = {
     cunao: ["A ver, {i}, despacito: me dices «un perro es un animal» y me lo aprendo. Me preguntas «¿qué es un perro?» y te lo suelto. Si me equivoco, dices «eso es mentira». Con «cuando te diga hola, di qué pasa» me enseñas a contestar. Si no pillo por dónde vas, me lo aclaras: «eso era un insulto» o «te estaba saludando». Con «di algo» me invento yo una frase. Y también está «pon música» y «pon un vídeo»."],
   },
   mucho: {
-    bruto: ["Muchas palabras. Cabeza llena. Decir corto, {i}."],
-    cunao: ["Vaya parrafada, {i}. Cuéntamelo más corto, que se me duerme la pierna."],
+    bruto: ["Muchas palabras. Yo no pillar ninguna. Tú {i}."],
+    cunao: ["Vaya parrafada, {i}. Me la he leído entera y no me he quedado con nada."],
+  },
+  parrafada: {
+    bruto: ["Muchas palabras. Cabeza gorda. Yo guardar {n}. Una: {f}.", "Uf. Leer. Sudar. {n} cosas dentro. {f}."],
+    cunao: ["Vaya ladrillo, {i}. Me lo he leído con el dedo y me quedo con {n} cosas. La mejor: {f}.", "Esto es más largo que un día sin pan, {i}. Apuntado: {n} cosas. Entre ellas, que {f}."],
   },
   repite: {
     bruto: ["Tú decir eso ya. Tú roto."],
@@ -277,6 +281,7 @@ export const FALLOS = {
   musica: "No he encontrado ni una tonadilla. Tampoco es que me haya matado buscando. Pídemela más tarde pero sin agobios.",
   video: "He buscado así por encima y no hay ni vídeo ni ná. Prueba luego a ver si le pongo más ganas.",
   cerebro: "Se me ha ido el santo al cielo y no me llega la sangre al cerebro. Esto no me lo he aprendido: repítemelo en un rato.",
+  largo: "Eso no es un mensaje, es la guía telefónica. Pártemelo en trozos, que no me cabe por la puerta.",
   prisa: "Para el carro, que hablas más que un vendedor de enciclopedias. Espera un minuto.",
 };
 

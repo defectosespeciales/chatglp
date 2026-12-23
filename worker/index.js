@@ -7,6 +7,7 @@ import { cerebroVacio, responder } from "../js/cerebro.js";
 import { buscarCanciones, buscarVideos } from "./media.js";
 
 const TROZO = 100_000;
+const LARGO = 200_000; // Unas cien páginas. No es para quien escribe, es para que nadie tumbe el servidor.
 const POR_MINUTO = 40;
 const CADUCA = 24 * 60 * 60 * 1000;
 
@@ -110,7 +111,7 @@ export default {
       if (peticion.method === "POST" && url.pathname === "/hablar") {
         if (!permitido) return json({ error: "origen" }, 403);
         const cuerpo = await peticion.text();
-        if (cuerpo.length > 10_000) return json({ error: "largo" }, 413);
+        if (cuerpo.length > LARGO) return json({ error: "largo" }, 413);
         let dato;
         try {
           dato = JSON.parse(cuerpo);
