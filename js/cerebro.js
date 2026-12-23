@@ -17,7 +17,8 @@ import {
 import { INSULTOS, FRASES, AYUDA_SERIA } from "./frases.js";
 import { escuchar, inventar, olvidarHabla, valorar, vocabulario } from "./habla.js";
 import { aprender, mirar } from "./red.js";
-import { buscarDato, comprobar, entender, loQueToca, pareceInterrogacion, raicesDe } from "./preguntas.js";
+import { buscarDato, canon, comprobar, entender, loQueToca, pareceInterrogacion, raicesDe } from "./preguntas.js";
+import { choca, desmiente, encajar, mismoHecho, niegaSinMas, ponerTildes, queOlvidar, sinRodeos, sinSino, trasLaReplica } from "./memoria.js";
 import { motivoVeto, esOdio, pideAyuda } from "./filtro.js";
 
 const MAX = { conceptos: 4000, hechos: 14, respuestas: 500, insultos: 200, verbos: 1000, mensaje: 400, hecho: 140, lecciones: 200, frases: 600 };
@@ -39,7 +40,7 @@ export function contextoLimpio(c) {
     pregunta: txt(o.pregunta, 160),
     nombre: txt(o.nombre, 30),
     ultimo: txt(o.ultimo, MAX.mensaje),
-    dicho: Array.isArray(o.dicho) ? o.dicho.slice(0, 5).map((d) => ({ c: txt(d?.c), t: txt(d?.t, 160) })) : [],
+    dicho: Array.isArray(o.dicho) ? o.dicho.slice(0, 5).map((d) => ({ c: txt(d?.c), t: txt(d?.t, 160), ...(/^(?:no|otra)$/.test(d?.s) && { s: d.s }) })) : [],
     pendiente: p ? { tipo: txt(p.tipo, 10), clave: txt(p.clave), nombre: txt(p.nombre), det: txt(p.det, 12), t: txt(p.t, 160) } : null,
     recientes: Array.isArray(o.recientes) ? o.recientes.slice(-12).map((r) => txt(r, 40)) : [],
     enfado: Math.max(0, Math.min(6, Number(o.enfado) || 0)),
@@ -95,7 +96,10 @@ export function responder(cerebro, contexto, mensaje, azar = Math.random) {
   const mente = new Mente(cerebro, ctx, azar);
   mente.crudo = String(mensaje ?? "");
   if (!cerebro.habla) mente.heredarHabla();
+  const { dicho } = ctx;
   let r = mente.pensar(m, n);
+  // Si ha hablado de otra cosa, un "no" posterior ya no va por lo que dijo antes.
+  if (ctx.dicho === dicho) ctx.dicho = [];
   if (typeof r === "string") r = { texto: r };
   if (mente.charlando) {
     if (escuchar(cerebro, m, ctx.nombre)) mente.tocar();
@@ -128,8 +132,8 @@ function preguntaSobreEl(m, n) {
 }
 
 /** "Aprende esto: el queso es amarillo" → "el queso es amarillo"; "ahora dime cuánto es..." → "cuánto es...". */
-function sinColetilla(m) {
-  const lista = m.replace(/^\s*(?:(?:aprende|apunta|memoriza|recuerda)(?:te)?\s*(?:bien|(?:bien )?esto)?\s*:|(?:aprende|apunta|recuerda) que(?=\s))\s*/i, "");
+function sinColetilla(m, esVerbo) {
+  const lista = sinRodeos(m, esVerbo).replace(/^\s*(?:(?:aprende|apunta|memoriza|recuerda)(?:te)?\s*(?:bien|(?:bien )?esto)?\s*:|(?:aprende|apunta|recuerda) que(?=\s))\s*/i, "");
   return lista.replace(/^\s*(?:(?:ahora|venga|anda|pues),? )?(?:dime|di)[,:]? (?=(?:cu[aá]nt[oa]s?|qui[eé]n|d[oó]nde|cu[aá]ndo|qu[eé] (?:es|son|significa))\s)/i, "") || m;
 }
 
@@ -215,7 +219,9 @@ class Mente {
   }
   frase(clave, h) {
     const neg = h.no ? "no " : "";
-    return `${this.nombrar(clave, h.pl)} ${neg}${h.t}`;
+    const quien = this.nombrar(clave, h.pl);
+    // "A los perros les gustan los huesos"
+    return `${/^les? /.test(h.t) ? `a ${quien}`.replace(/^a el /, "al ") : quien} ${neg}${h.t}`;
   }
 
   crear(suj, pl) {
@@ -260,7 +266,7 @@ class Mente {
     const c = this.concepto(clave);
     t = t.slice(0, MAX.hecho).replace(/\bmi\b/gi, "tu").replace(/\bmis\b/gi, "tus");
     const firma = raices(t).join(" ");
-    const igual = c.h.find((h) => raices(h.t).join(" ") === firma);
+    const igual = c.h.find((h) => raices(h.t).join(" ") === firma) || c.h.find((h) => mismoHecho(h.t, t));
     this.tocar();
     if (igual) {
       if (Boolean(igual.no) === no) {
@@ -338,7 +344,9 @@ class Mente {
     if (!n) return /[¿?]/.test(m) ? this.decir("noPillo") : this.decir("risa");
 
     if (esTeclazo(n) && !/^(?:(?:j|h)[aeio]|xd)/.test(n)) return this.decir("noPillo");
-    m = sinColetilla(m);
+    const esVerbo = (x) => VERBOS.has(x.n) || tiene(this.c.verbos, x.n) || esPasado(x.o);
+    m = sinColetilla(m, esVerbo);
+    if (!/[¿?]/.test(m)) m = ponerTildes(m, esVerbo);
     n = normalizar(m);
     this.mirada = mirar(this.c.red, m);
     const { clase, seguridad } = this.mirada;
@@ -363,6 +371,16 @@ class Mente {
     const aprendida = this.respuestaAprendida(n, 0.99);
     if (aprendida) return aprendida;
 
+    const corregida = !/[¿?]/.test(m) && this.correccion(m, n);
+    if (corregida) return corregida;
+    // "También viven en el mar" sigue con lo que le estaban contando, aunque él haya preguntado otra cosa.
+    const sigue = /^(?:y|tambien|ademas)\b/.test(n) && !/[¿?]/.test(m) && this.ctx.dicho[0];
+    if (sigue && this.concepto(sigue.c)) {
+      const a = analizar(m, this.c.verbos);
+      const r = a && !a.sujeto && this.leccion(m, this.sujetoDe(sigue.c));
+      if (r) return r;
+    }
+
     if (inventada && this.opinanDe(inventada, n)) return this.decir(/^(?:no|mentira|mal|que va|falso)/.test(n) ? "malaFrase" : "buenaFrase");
 
     // "Dime un planeta rojo" le suena a que hable, pero hay algo concreto que contestar.
@@ -384,7 +402,7 @@ class Mente {
 
     this.charlando = true;
     // "Los árboles tienen hojas" es una lección aunque a la red le suene a insulto, salvo que esté segurísima.
-    const pareceLeccion = cuentaAlgo && clase !== "ensenar" && (seguridad < 0.9 || /^(?:musica|video)$/.test(clase));
+    const pareceLeccion = cuentaAlgo && clase !== "ensenar" && (seguridad < 0.9 || /^(?:musica|video)$/.test(clase) || (clase === "insultar" && !trocear(n).some((p) => TACOS.has(p) || /^(?:tu|te|eres)$/.test(p))));
     // Con "quién" o "qué" en medio no hay nada que aprender, solo algo que contestar.
     if (duda === 2 && /^(?:ensenar|preguntar)$/.test(clase)) return this.social(m, n, null) || this.pregunta(m, n, true);
     if (!pendiente && seguridad >= SEGURA && !pareceLeccion) {
@@ -456,7 +474,7 @@ class Mente {
       case "negar":
         // "No hables así" es una orden, no un desmentido: no hay que olvidar nada.
         if (/^(?:oye |pero |y )?no (?:me |te |lo )?(?:hables|grites|digas|seas|pongas|hagas|insultes|contestes|repitas|empieces)\b/.test(n)) return null;
-        return this.desmentir();
+        return niegaSinMas(n) ? this.desmentir(n) : null;
       case "asentir":
         return this.confirmar();
       case "insultar": {
@@ -488,28 +506,160 @@ class Mente {
     return typeof r === "string" ? `${antes} ${r}` : { ...r, texto: `${antes} ${r.texto}` };
   }
 
-  desmentir() {
-    const d = this.ctx.dicho;
+  /** Quita un hecho, y el concepto si se queda vacío. */
+  quitar(clave, h) {
+    const c = this.concepto(clave);
+    if (!c?.h.includes(h)) return false;
+    c.h.splice(c.h.indexOf(h), 1);
+    this.c.total--;
+    if (!c.h.length) delete this.c.conceptos[clave];
+    this.tocar();
+    return true;
+  }
+  /** Lo que acaba de decir y sigue sabiendo. */
+  recienDicho() {
+    return this.ctx.dicho.flatMap((d) => {
+      const h = this.concepto(d.c)?.h.find((y) => y.t === d.t);
+      return h ? [{ ...d, h }] : [];
+    });
+  }
+  sujetoDe(clave) {
+    const c = this.concepto(clave);
+    return { texto: c.n, nucleo: c.n, det: c.d };
+  }
+
+  desmentir(n = "") {
+    const d = this.recienDicho();
     this.ctx.dicho = [];
-    let algo = false;
-    for (const { c, t } of d) {
-      const con = this.concepto(c);
-      const h = con?.h.find((y) => y.t === t);
-      if (!h) continue;
-      algo = true;
-      this.tocar();
-      h.f -= 2;
-      if (h.f <= 0) {
-        con.h.splice(con.h.indexOf(h), 1);
-        this.c.total--;
-        if (!con.h.length) delete this.c.conceptos[c];
+    // "¿Marte es azul?" "Que no, es rojo." "No." Le está dando la razón.
+    if (d.some((x) => x.s === "no") && /^(?:que )?no\b/.test(n)) return this.decir("confirmado");
+    // Lo que soltó por no saber la respuesta no es lo que le discuten.
+    if (!d.length || d.some((x) => x.s === "otra")) return this.decir("corregidoNada");
+    if (d.length > 1) return this.decir("cualMentira", { f: this.frase(d[0].c, d[0].h) });
+    d[0].h.f -= 2;
+    this.tocar();
+    if (d[0].h.f <= 0) this.quitar(d[0].c, d[0].h);
+    return this.decir("corregido");
+  }
+
+  /** "No, es verde", "no es rojo, es verde", "mentira, en 1990": cambia lo que sabía por lo que le dicen. */
+  correccion(m, n) {
+    if (motivoVeto(m)) return null;
+    const viejo = this.recienDicho().find((x) => x.s !== "otra") || null;
+    const tema = this.recienDicho()[0]?.c;
+    const resto = trasLaReplica(m);
+    if (resto && niegaSinMas(normalizar(resto))) return this.desmentir();
+    if (/^no (?:esta (?:nada )?mal|es para tanto|es nada)\b/.test(n)) return this.decir("confirmado");
+    const texto = sinSino(resto || m);
+    const trozos = partirClausulas(texto, this.c.verbos);
+    const a = analizar(trozos[0], this.c.verbos);
+    if (a && /^es que\b/.test(normalizar(a.predicado))) return null;
+
+    if (a?.no) {
+      const clave = a.sujeto ? this.resolver(a.sujeto.nucleo) : tema;
+      const c = clave && this.concepto(clave);
+      if (!c) return null;
+      const falsos = c.h.filter((h) => !h.no && desmiente(a.predicado, h.t));
+      const b = trozos[1] && analizar(trozos[1], this.c.verbos);
+      if (b && !b.no && (falsos.length || texto !== m) && (!b.sujeto || this.resolver(b.sujeto.nucleo) === clave)) return this.cambiar(clave, falsos, b.predicado);
+      if (!a.sujeto && viejo?.s === "no") return this.decir("confirmado");
+      if (!a.sujeto && falsos.length) {
+        for (const h of falsos) this.quitar(clave, h);
+        this.ctx.dicho = [];
+        return this.decir("corregido");
       }
+      return null;
     }
-    return this.decir(algo || d.length ? "corregido" : "corregidoNada");
+    if (!resto) return this.datoSuelto(viejo, m, n);
+
+    if (a?.sujeto) {
+      const clave = claveDe(a.sujeto.nucleo);
+      const c = this.concepto(clave);
+      if (!c) return this.leccion(texto);
+      const mal = c.h.filter((h) => choca(clave, h.t, a.predicado) || (viejo?.c === clave && h === viejo.h && h.k === "ser" && a.familia === "ser"));
+      return mal.length ? this.cambiar(clave, mal, a.predicado) : this.leccion(texto);
+    }
+    if (!viejo) return tema && a ? this.leccion(texto, this.sujetoDe(tema)) : null;
+    // "¿Quién pintó…?" "Velázquez." "No, Goya": lo que cambia es el quién.
+    const quien = /^[¿\s]*qui[eé]n/i.test(this.ctx.pregunta) && resto.match(/^(?:(?:fue|es|era|lo hizo) )?(\p{Lu}\p{L}+(?: \p{Lu}\p{L}+){0,2})$/u);
+    if (quien) {
+      const { t } = viejo.h;
+      this.quitar(viejo.c, viejo.h);
+      return this.leccion(`${quien[1]} ${t}`);
+    }
+    const encajado = encajar(viejo.h.t, resto);
+    if (encajado) return this.cambiar(viejo.c, [viejo.h], encajado);
+    if (!a || a.verboNuevo) return null;
+    const mal = this.concepto(viejo.c).h.filter((h) => choca(viejo.c, h.t, a.predicado) || (h === viejo.h && h.k === a.familia && (h.k === "ser" || canon(trocear(h.t)[0]) === canon(a.verbo))));
+    return this.cambiar(viejo.c, mal, a.predicado);
+  }
+
+  /** "Fue en 1990", nada más contestar que en 1989. */
+  datoSuelto(viejo, m, n) {
+    if (!viejo || !/^(?:es|son|fue|fueron|era) (?:en )?\d+$/.test(n)) return null;
+    const t = encajar(viejo.h.t, m.replace(/[.!]+$/, ""));
+    return t && !mismoHecho(t, viejo.h.t) ? this.cambiar(viejo.c, [viejo.h], t) : null;
+  }
+
+  cambiar(clave, falsos, t) {
+    const suj = this.sujetoDe(clave);
+    const a = analizar(`${this.nombrar(clave)} ${t}`, this.c.verbos);
+    const v = a?.verbo || trocear(t)[0];
+    for (const h of falsos) this.quitar(clave, h);
+    this.crear(suj, false);
+    const { h } = this.apuntar(clave, { t, k: familiaDe(v), pl: a?.plural });
+    this.ctx.tema = clave;
+    this.ctx.dicho = [{ c: clave, t: h.t }];
+    return this.decir(falsos.length ? "negado" : "aprendido", { f: this.frase(clave, h) });
+  }
+
+  olvidar(que) {
+    if (que.todo) return this.decir("olvidaTodo");
+    if (que.eso) {
+      const d = this.recienDicho();
+      if (!d.length) return this.decir("corregidoNada");
+      const f = this.frase(d[0].c, d[0].h);
+      for (const { c, h } of d) this.quitar(c, h);
+      this.ctx.dicho = [];
+      return this.decir("olvidaHecho", { f });
+    }
+    if (que.hecho || que.duda) {
+      const p = que.duda && entender(que.duda, this.c.verbos);
+      if (p && this.conceptoDe(p) && p.tipo === "persona") return this.olvidar({ nombre: this.conceptoDe(p) });
+      const a = que.hecho && analizar(que.hecho, this.c.verbos);
+      const clave = a?.sujeto && this.resolver(a.sujeto.nucleo);
+      const r = p ? p.quiere?.length && buscarDato(this.c.conceptos, p) : (this.concepto(clave)?.h || []).filter((h) => Boolean(h.no) === a.no && desmiente(a.predicado, h.t)).map((h) => ({ k: clave, h }));
+      if (!r?.length) return this.decir("olvidaNada");
+      const f = this.frase(r[0].k, r[0].h);
+      this.quitar(r[0].k, r[0].h);
+      this.ctx.dicho = [];
+      return this.decir("olvidaHecho", { f });
+    }
+    if (!que.nombre) return this.decir("corregidoNada");
+    const i = this.c.respuestas.findIndex((r) => r.si === que.nombre);
+    if (i >= 0) {
+      this.c.respuestas.splice(i, 1);
+      this.c.total--;
+      this.tocar();
+      return this.decir("olvidaX", { x: que.nombre });
+    }
+    let clave = claveDe(que.nombre);
+    if (!this.concepto(clave)) {
+      // "Armstrong" es Neil Armstrong, si no conoce a otro.
+      const p = clave.split(" ");
+      const gente = Object.keys(this.c.conceptos).filter((k) => !this.c.conceptos[k].d && /^\p{Lu}\S+ \p{Lu}\S+$/u.test(this.c.conceptos[k].n) && p.every((x) => k.split(" ").includes(x)));
+      if (gente.length !== 1) return this.decir("olvidaNada");
+      clave = gente[0];
+    }
+    const nombre = this.nombrar(clave);
+    olvidarHabla(this.c, clave);
+    this.borrar(clave);
+    return this.decir("olvidaX", { x: nombre });
   }
 
   confirmar() {
-    for (const { c, t } of this.ctx.dicho) {
+    for (const { c, t, s } of this.ctx.dicho) {
+      if (s === "otra") continue;
       const h = this.concepto(c)?.h.find((y) => y.t === t);
       if (h) {
         h.f = Math.min(9, h.f + 1);
@@ -560,20 +710,9 @@ class Mente {
       this.tocar();
       return this.decir("mandado", { x: x[1], f: di });
     }
-    x = n.match(/^(?:olvida(?:te)?|borra)(?: de)?(?: lo de)? (?:que )?(.+)$/);
-    if (x) {
-      const clave = claveDe(x[1]);
-      const i = this.c.respuestas.findIndex((r) => r.si === x[1]);
-      if (i >= 0) {
-        this.c.respuestas.splice(i, 1);
-        this.c.total--;
-        this.tocar();
-        return this.decir("olvidaX", { x: x[1] });
-      }
-      const nombre = this.nombrar(clave);
-      if (this.concepto(clave)) olvidarHabla(this.c, clave);
-      return this.borrar(clave) ? this.decir("olvidaX", { x: nombre }) : this.decir("corregidoNada");
-    }
+    if (/^(?:no|nunca)(?: te)? (?:olvides|borres)\b/.test(n)) return this.decir("confirmado");
+    const que = queOlvidar(m, n);
+    if (que) return this.olvidar(que);
     if (/^(?:di(?:me)? algo|habla|hablame|cuentame algo|inventa(?:te)?(?: algo| una frase)?|di(?:me)? una frase|suelta una frase|filosofa)(?: tuya| tuyo| nuevo| mas)?$/.test(n) || /^otra(?: frase)?$/.test(n))
       return this.frasePropia("") || this.decir("sinFrase");
     if (/^(?:ayuda|ayudame|como funcionas?$|que puedo (?:hacer|decir)|que puedes hacer|como te enseño|como aprendes)\b/.test(n)) return this.decir("ayuda");
@@ -606,11 +745,11 @@ class Mente {
     let x;
 
     // Correcciones y aplausos
-    if (/^(?:no|mentira|falso|que va|eso no|incorrecto|mal|error|te equivocas|estas equivocado|eso (?:es mentira|es falso|no es (?:verdad|cierto|asi))|no es (?:verdad|cierto|asi)|es mentira)$/.test(n.replace(/^(?:que )?no (?=(?:es mentira|te equivocas|eso))/, ""))) {
+    if (!/[¿?]/.test(m) && (niegaSinMas(n) || n === "eso no")) {
       if (pendiente?.tipo === "sino") return this.contestaPendiente(pendiente, m, n);
-      return this.desmentir();
+      return this.desmentir(n);
     }
-    if (/^(?:si|muy bien|bien|correcto|exacto|eso es|asi es|verdad|es verdad|cierto|perfecto|bravo|claro|efectivamente|vale|ok)$/.test(n)) {
+    if (/^(?:si|muy bien|bien|correcto|exacto|eso es|asi es|verdad|es verdad|cierto|perfecto|bravo|claro|efectivamente|vale|ok|asi me gusta|eso es (?:verdad|cierto|correcto)|(?:exacto|correcto|si|eso es) (?:muy bien|asi es|es verdad|correcto|exacto))$/.test(n)) {
       if (pendiente?.tipo === "sino") return this.contestaPendiente(pendiente, m, n);
       return this.confirmar();
     }
@@ -805,7 +944,7 @@ class Mente {
     this.ctx.tema = clave;
     if (!h.length) return this.decir("noPillo");
     const uno = this.uno(h);
-    this.ctx.dicho = [{ c: clave, t: uno.t }];
+    this.ctx.dicho = [{ c: clave, t: uno.t, s: "otra" }];
     return this.decir("sinDato", { f: this.frase(clave, uno) });
   }
 
@@ -852,7 +991,7 @@ class Mente {
     const r = comprobar(this.c.conceptos, p);
     if (r) {
       const ultima = r.frases.at(-1);
-      this.ctx.dicho = r.frases.length === 1 ? [{ c: ultima.k, t: ultima.h.t }] : [];
+      this.ctx.dicho = r.frases.length === 1 ? [{ c: ultima.k, t: ultima.h.t, ...(!r.si && { s: "no" }) }] : [];
       return this.deducido(r.frases[0].k, { frases: r.frases.map(({ k, h }) => this.frase(k, h)), no: !r.si });
     }
     const clave = this.conceptoDe(p);
@@ -950,36 +1089,58 @@ class Mente {
       for (const cl of partirClausulas(f, this.c.verbos)) {
         const a = analizar(cl, this.c.verbos);
         if (!a) continue;
-        let clave;
-        if (a.sujeto) suj = a.sujeto;
-        if (suj) {
-          veto = motivoVeto(`${suj.texto} ${a.predicado}`) || motivoVeto(suj.nucleo);
-          if (veto) break;
-          clave = this.crear(suj, a.plural);
-        } else {
-          clave = this.ctx.tema;
-          const c = this.concepto(clave);
-          if (!c) continue;
-          veto = motivoVeto(`${c.n} ${a.predicado}`);
-          if (veto) break;
+        // "Se me olvidó", "me duele": habla de sí mismo, no de lo que estaban tratando.
+        if (/^(?:es que|(?:se )?(?:me|te|nos))\b/.test(normalizar(a.predicado)) && (!a.sujeto || /^es que/.test(normalizar(a.predicado))) || (a.sujeto && /^(?:mio|mia|tuyo|tuya|suyo|suya|cosa|caso|otro|otra)s?$/.test(normalizar(a.sujeto.nucleo)))) continue;
+        // "Oslo es la capital de Noruega" se guarda como "la capital de Noruega es Oslo".
+        const capital = a.sujeto && !a.no && a.familia === "ser" && a.objeto.match(/^la (capital de .+)$/i);
+        if (capital) Object.assign(a, { sujeto: { texto: a.objeto, nucleo: capital[1], det: "la" }, predicado: `es ${unir(pares(a.sujeto.texto))}`, objeto: a.sujeto.nucleo });
+        // "Los leones y los tigres son felinos" son dos lecciones.
+        const dos = a.sujeto?.texto.match(/^((?:el|la|los|las|un|una) .+?) y ((?:el|la|los|las|un|una) .+)$/i);
+        const sujetos = dos ? dos.slice(1).map((x) => ({ texto: x, nucleo: x.replace(/^\S+ /, ""), det: normalizar(x).split(" ")[0] })) : [a.sujeto];
+        for (const nuevo of sujetos) {
+          let clave;
+          if (nuevo) suj = nuevo;
+          if (suj) {
+            veto = motivoVeto(`${suj.texto} ${a.predicado}`) || motivoVeto(suj.nucleo);
+            if (veto) break;
+            clave = this.crear(suj, a.plural);
+          } else {
+            clave = this.ctx.tema;
+            const c = this.concepto(clave);
+            if (!c) continue;
+            veto = motivoVeto(`${c.n} ${a.predicado}`);
+            if (veto) break;
+          }
+          if (!clave) continue;
+          if (a.verboNuevo && Object.keys(this.c.verbos).length < MAX.verbos) this.aprenderVerbo(a.verboNuevo);
+          if (a.familia === "ser" && /^(?:un )?insulto$/.test(normalizar(a.objeto)) && !a.no) {
+            const w = this.concepto(clave).n.toLowerCase();
+            if (!this.c.insultos.includes(w) && this.c.insultos.length < MAX.insultos) this.c.insultos.push(w);
+          }
+          // No se queda con dos verdades que no pueden serlo a la vez: manda la última, salvo que la otra se la sepa muy bien.
+          const falsos = this.concepto(clave).h.filter((h) => !h.no && (a.no ? desmiente(a.predicado, h.t) && !mismoHecho(a.predicado, h.t) : choca(clave, h.t, a.predicado)));
+          const firme = falsos.find((h) => h.f >= 3);
+          if (firme) {
+            firme.f--;
+            this.tocar();
+            this.ctx.tema = clave;
+            this.ctx.dicho = [{ c: clave, t: firme.t }];
+            return this.decir("terco", { f: this.frase(clave, firme) });
+          }
+          const { h, estado } = this.apuntar(clave, { t: a.predicado, k: a.familia, no: a.no, pl: a.plural });
+          for (const f of falsos) this.quitar(clave, f);
+          ultima = { clave, h, estado: falsos.length ? "corregido" : estado, objeto: a.objeto };
+          this.ctx.tema = clave;
+          nuevos.push({ c: clave, t: h.t });
+          this.ctx.dicho = nuevos.slice(-5);
         }
-        if (!clave) continue;
-        if (a.verboNuevo && Object.keys(this.c.verbos).length < MAX.verbos) this.aprenderVerbo(a.verboNuevo);
-        if (a.familia === "ser" && /^(?:un )?insulto$/.test(normalizar(a.objeto)) && !a.no) {
-          const w = this.concepto(clave).n.toLowerCase();
-          if (!this.c.insultos.includes(w) && this.c.insultos.length < MAX.insultos) this.c.insultos.push(w);
-        }
-        const { h, estado } = this.apuntar(clave, { t: a.predicado, k: a.familia, no: a.no, pl: a.plural });
-        ultima = { clave, h, estado, objeto: a.objeto };
-        this.ctx.tema = clave;
-        nuevos.push({ c: clave, t: h.t });
-        this.ctx.dicho = nuevos.slice(-5);
+        if (veto) break;
       }
     if (veto) return this.decir(veto);
     if (!ultima) return null;
     const { clave, h, estado, objeto } = ultima;
     const f = this.frase(clave, h);
-    let r = this.decir(h.no ? "negado" : estado === "repetido" ? "repetido" : "aprendido", { f });
+    let r = this.decir(h.no || estado === "corregido" ? "negado" : estado === "repetido" ? "repetido" : "aprendido", { f });
     if (estado === "nuevo" && !h.no) {
       const sigue = this.preguntarPor(objeto, 0.6);
       if (sigue) return r + sigue;

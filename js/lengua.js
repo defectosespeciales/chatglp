@@ -182,6 +182,8 @@ export function analizar(texto, conocidos = {}) {
     ps.shift();
   ps = ps.filter((x) => x.n !== "tambien");
   if (!ps.length || ps.length > 30) return null;
+  // "A los perros les gustan los huesos": hablan de los perros.
+  if (/^al?$/.test(ps[0].n) && ps.slice(2, 5).some((x) => /^les?$/.test(x.n))) ps = ps[0].n === "al" ? [{ ...ps[0], o: "el", n: "el" }, ...ps.slice(1)] : ps.slice(1);
   const conDet = DETERMINANTES.has(ps[0].n) && ps.length > 1;
 
   function esVerbo({ o, n }) {

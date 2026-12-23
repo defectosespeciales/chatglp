@@ -203,6 +203,26 @@ export const FRASES = {
     bruto: ["Yo saber: nada. Piedra. Uh. Tú enseñar. Decir: «un perro es un animal»."],
     cunao: ["Nada de nada, y mira qué feliz soy. Enséñame algo: «un perro es un animal», por ejemplo."],
   },
+  olvidaHecho: {
+    bruto: ["{f}. Pum. Fuera cabeza."],
+    cunao: ["Que {f}, dices... Hala, borrado. Con lo que me costó meterlo.", "Fuera. Lo de que {f} ya no me consta, {i}."],
+  },
+  olvidaNada: {
+    bruto: ["¿Eso? Yo no tener en cabeza. {i}."],
+    cunao: ["Eso no lo puedo olvidar, {i}, porque no lo he sabido nunca.", "¿Olvidar eso? Si no me suena ni de la mili."],
+  },
+  olvidaTodo: {
+    bruto: ["¿Todo? ¡No! Cabeza mía. Tú {i}."],
+    cunao: ["¿Todo? Ni hablar, {i}. Con lo que me ha costado llegar a no saber nada. Dime una cosa concreta y ya veremos.", "Eso lo hace el coñac de mi cuñado, no yo. Si quieres que olvide algo, dime el qué."],
+  },
+  cualMentira: {
+    bruto: ["Yo decir muchas cosas. ¿Cuál mentira? {i}."],
+    cunao: ["He dicho más de una cosa, {i}. Dime cuál es mentira y la quito. ¿Que {f}?"],
+  },
+  terco: {
+    bruto: ["¡No! {f}. Muchos decir. Yo cabezón."],
+    cunao: ["Quita, quita. {f}, que me lo han dicho ya varios. Vas a tener que insistir, {i}.", "Que no me líes, {i}: {f}. Lo tengo muy hablado en el bar."],
+  },
   olvidaX: {
     bruto: ["{x}. Pum. Fuera cabeza."],
     cunao: ["¿{x}? ¿Qué {x}? Hala, olvidado. Se me da de miedo.", "Borrado. Si te soy sincero, {x} me ocupaba sitio."],

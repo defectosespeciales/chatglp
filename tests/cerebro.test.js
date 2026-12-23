@@ -338,3 +338,71 @@ test("un «quién» en mitad de una frase no la convierte en pregunta", () => {
   di("El juez decide quién tiene razón");
   assert.equal(cerebro.total, 3);
 });
+
+test("al corregirlo cambia el dato en vez de quedarse con los dos", () => {
+  const casos = [
+    [["Marte es un planeta rojo", "Marte no es rojo, es verde"], "marte", ["es verde"]],
+    [["El triángulo tiene tres lados", "¿Cuántos lados tiene un triángulo?", "no, cinco"], "triangulo", ["tiene cinco lados"]],
+    [["La capital de Portugal es Lisboa", "Oporto es la capital de Portugal"], "capital de portugal", ["es Oporto"]],
+    [["El muro cayó en 1989", "¿Cuándo cayó el muro?", "No, en 1990"], "muro", ["cayó en 1990"]],
+    [["Marte es un planeta rojo", "Marte tiene dos lunas"], "marte", ["es un planeta rojo", "tiene dos lunas"]],
+  ];
+  for (const [mensajes, clave, hechos] of casos) {
+    const { cerebro, di } = charla();
+    for (const m of mensajes) di(m);
+    assert.deepEqual(sabe(cerebro, clave), hechos, mensajes.at(-1));
+    assert.equal(cerebro.total, hechos.length);
+  }
+  const { cerebro, di } = charla();
+  for (const m of ["Velázquez pintó Las Meninas", "¿Quién pintó Las Meninas?", "No, Goya"]) di(m);
+  assert.deepEqual([sabe(cerebro, "velazquez"), sabe(cerebro, "goya")], [[], ["pintó Las Meninas"]]);
+});
+
+test("un «no» que va por otra cosa no le borra nada", () => {
+  const { cerebro, di, nuevaVisita } = charla();
+  for (const m of ["El oro es un metal amarillo", "Los pulpos tienen tres corazones"]) di(m);
+  const antes = JSON.stringify(cerebro.conceptos);
+  for (const charlas of [["¿Qué es el oro?", "hola", "no"], ["¿Qué es el oro?", "no está mal"], ["¿Cuántas patas tiene un pulpo?", "no"], ["¿El oro es azul?", "no"]]) {
+    nuevaVisita();
+    for (const m of charlas) di(m);
+    assert.equal(JSON.stringify(cerebro.conceptos), antes, charlas.join(" / "));
+  }
+  nuevaVisita();
+  di("¿Qué es el oro?");
+  di("no");
+  assert.deepEqual(sabe(cerebro, "oro"), []);
+});
+
+test("olvida lo que le piden y solo eso", () => {
+  const ensena = () => {
+    const x = charla();
+    for (const m of ["La luna es una bola de piedra", "La luna gira alrededor de la Tierra", "Neil Armstrong pisó la Luna", "Las jirafas tienen el cuello largo"]) x.di(m);
+    return x;
+  };
+  const casos = [["olvida que la luna es una bola de piedra", 3], ["olvida a Armstrong", 3], ["quiero que olvides las jirafas", 3], ["olvida eso", 3], ["olvida la luna", 2], ["olvida todo", 4], ["no olvides la jirafa", 4], ["olvida los koalas", 4], ["se me olvidó la jirafa", 4]];
+  for (const [m, quedan] of casos) {
+    const { cerebro, di } = ensena();
+    di(m);
+    assert.equal(cerebro.total, quedan, m);
+  }
+  const { cerebro, di } = ensena();
+  di("olvida que la luna es una bola de piedra");
+  assert.deepEqual(sabe(cerebro, "luna"), ["gira alrededor de la Tierra"]);
+});
+
+test("aprende aunque se lo cuenten con rodeos o sin tildes", () => {
+  for (const m of ["Dali pinto relojes blandos", "que sepas que Dalí pintó relojes blandos", "¿Sabías que Dalí pintó relojes blandos?", "oye, Dalí pintó relojes blandos, tío"]) {
+    const { cerebro, di } = charla();
+    di(m);
+    assert.deepEqual(sabe(cerebro, "dali"), ["pintó relojes blandos"], m);
+  }
+});
+
+test("lo que le han repetido mucho no lo cambia a la primera", () => {
+  const { cerebro, di } = charla();
+  for (let i = 0; i < 3; i++) di("El triángulo tiene tres lados");
+  di("El triángulo tiene ocho lados");
+  assert.deepEqual(sabe(cerebro, "triangulo"), ["tiene tres lados"]);
+  di("El triángulo tiene ocho lados");
+  assert.deepEqual(sabe(cerebro, "triangulo"), ["tiene ocho lados"]);
+});
