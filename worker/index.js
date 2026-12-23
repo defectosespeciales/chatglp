@@ -14,6 +14,7 @@ export class Cerebro extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.visitas = new Map();
+    this.fallo = {}; // Último tropiezo de cada búsqueda, para saber qué pasa sin abrir los registros.
     this.reserva = { musica: { lista: [], hasta: 0 }, video: { lista: [], hasta: 0 } };
     ctx.blockConcurrencyWhile(() => this.cargar());
   }
@@ -69,8 +70,10 @@ export class Cerebro extends DurableObject {
       try {
         r.lista = tipo === "video" ? await buscarVideos(this.env.YOUTUBE_KEY) : await buscarCanciones();
         r.hasta = Date.now() + CADUCA;
+        delete this.fallo[tipo];
       } catch (e) {
         console.error(tipo, e.message);
+        this.fallo[tipo] = e.message;
         return null;
       }
     }
@@ -81,7 +84,7 @@ export class Cerebro extends DurableObject {
     return JSON.stringify(this.cerebro, null, 1);
   }
   resumen() {
-    return { total: this.cerebro.total };
+    return { total: this.cerebro.total, claveYoutube: Boolean(this.env.YOUTUBE_KEY), fallos: this.fallo };
   }
 }
 
