@@ -1,6 +1,7 @@
 import { SERVIDOR } from "./config.js";
 import { cerebroVacio, responder } from "./cerebro.js";
 import { FALLOS } from "./frases.js";
+import { montarNeuronas } from "./neuronas.js";
 import { activarSonidos } from "./sonidos.js";
 
 const $ = (id) => document.getElementById(id);
@@ -63,7 +64,6 @@ function contar(total) {
 
 async function pensar(mensaje) {
   if (cerebroDePrueba) {
-    await new Promise((r) => setTimeout(r, 350));
     return responder(cerebroDePrueba, contexto, mensaje);
   }
   const r = await fetch(`${servidor}/hablar`, {
@@ -77,22 +77,24 @@ async function pensar(mensaje) {
   return r.json();
 }
 
-function enviar() {
-  const mensaje = caja.value.trim();
+function enviar(mensaje) {
   if (!mensaje) return;
-  caja.value = "";
   globo("message-sender", mensaje);
   turno = turno.then(async () => {
     const div = contesta("…");
     const p = div.firstChild;
     p.classList.add("pensando");
+    neuronas.cavilar(mensaje);
     try {
-      const r = await pensar(mensaje);
+      // Aunque conteste al instante, que se le vea el esfuerzo.
+      const [r] = await Promise.all([pensar(mensaje), new Promise((ya) => setTimeout(ya, 700))]);
+      neuronas.mostrar(r.red);
       contexto = r.contexto;
       p.textContent = r.texto;
       if (r.tipo !== "texto") reproducir(p, r.tipo, r.media);
       if (Number.isInteger(r.total)) contar(r.total);
     } catch {
+      neuronas.mostrar(null);
       p.textContent = FALLOS.cerebro;
     }
     p.classList.remove("pensando");
@@ -103,9 +105,11 @@ function enviar() {
 
 $("entrada").addEventListener("submit", (e) => {
   e.preventDefault();
-  enviar();
+  enviar(caja.value.trim());
+  caja.value = "";
 });
 
+const neuronas = montarNeuronas(enviar);
 activarSonidos(contesta);
 
 if (cerebroDePrueba) contar(0);

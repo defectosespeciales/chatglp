@@ -380,3 +380,64 @@ h3 {
   font-size: inherit;
   color: inherit;
 }
+
+/* Las neuronas */
+.cerebrito {
+  position: absolute;
+  top: 10px;
+  right: 20px;
+  width: 270px;
+}
+.cerebrito svg {
+  display: block;
+  width: 100%;
+}
+.cerebrito circle {
+  fill: var(--primary-color);
+  stroke: #999;
+  stroke-width: 0.5;
+  transition: fill-opacity 0.12s;
+}
+.cerebrito line {
+  stroke: var(--primary-color);
+}
+.veredicto {
+  text-align: center;
+  line-height: 1;
+  white-space: nowrap;
+}
+.veredicto span,
+.veredicto select {
+  font-size: 11px;
+  color: #666;
+}
+.veredicto select {
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+  max-width: 100px;
+}
+
+@media only screen and (max-width: 850px) {
+  .cerebrito {
+    position: static;
+    width: auto;
+  }
+  .cerebrito svg {
+    position: absolute;
+    top: 24px;
+    right: 10px;
+    width: min(31vw, 200px);
+  }
+  .veredicto {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 4px;
+  }
+  .pie {
+    font-size: 9px;
+    padding: 5px 0;
+  }
+}

@@ -209,7 +209,7 @@ export const FRASES = {
   },
   ayuda: {
     bruto: ["Tú decir: «un perro es un animal». Yo aprender. Tú preguntar: «¿qué es un perro?». Yo decir. También «pon música» y «pon un vídeo». Fácil, {i}."],
-    cunao: ["A ver, {i}, despacito: me dices «un perro es un animal» y me lo aprendo. Me preguntas «¿qué es un perro?» y te lo suelto. Si me equivoco, dices «eso es mentira». Con «cuando te diga hola, di qué pasa» me enseñas a contestar. Con «di algo» me invento yo una frase. Y también está «pon música» y «pon un vídeo»."],
+    cunao: ["A ver, {i}, despacito: me dices «un perro es un animal» y me lo aprendo. Me preguntas «¿qué es un perro?» y te lo suelto. Si me equivoco, dices «eso es mentira». Con «cuando te diga hola, di qué pasa» me enseñas a contestar. Si no pillo por dónde vas, me lo aclaras: «eso era un insulto» o «te estaba saludando». Con «di algo» me invento yo una frase. Y también está «pon música» y «pon un vídeo»."],
   },
   mucho: {
     bruto: ["Muchas palabras. Cabeza llena. Decir corto, {i}."],
@@ -242,6 +242,14 @@ export const FRASES = {
   sinFrase: {
     bruto: ["Yo pocas palabras. Tú hablar más. Yo copiar."],
     cunao: ["Ahora mismo estoy en blanco, {i}. Cuéntame cosas y ya verás qué labia."],
+  },
+  redAprende: {
+    bruto: ["Ah. {x}. Neurona doler. Yo apuntar.", "¿{x}? Uh. Mover cable en cabeza. Ya."],
+    cunao: ["Ah, que era {x}. Haberlo dicho con educación, {i}.", "Vale, {x}. Me acabo de recolocar una neurona, y no me sobran.", "{x}, dice. Anotado en el perceptrón, {i}."],
+  },
+  redTerca: {
+    bruto: ["¿{x}? No. Yo no creer. Pero vale."],
+    cunao: ["¿{x}? Por ahí no paso, {i}, que me quieres volver tarumba. Por esta vez te sigo la corriente."],
   },
   silogismo: {
     bruto: ["{f}. Entonces {x} y {y} ser lo mismo. Yo listo."],

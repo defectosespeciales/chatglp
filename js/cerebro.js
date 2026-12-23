@@ -6,6 +6,7 @@
 //   respuestas: [ { si: "que pasa", di: "tu tia la coja", f: 1 } ]
 //   verbos / insultos: palabras que ha pillado por su cuenta
 //   habla: qué palabra suele seguir a cuál, para inventar frases (ver habla.js)
+//   red: lo que han cambiado sus neuronas respecto a las de fábrica (ver red.js)
 //
 // `responder` recibe el cerebro compartido y el contexto privado de una conversación,
 // modifica ambos y devuelve lo que contesta.
@@ -15,6 +16,7 @@ import {
 } from "./lengua.js";
 import { INSULTOS, FRASES, AYUDA_SERIA } from "./frases.js";
 import { escuchar, inventar, olvidarHabla, valorar, vocabulario } from "./habla.js";
+import { aprender, mirar } from "./red.js";
 import { motivoVeto, esOdio, pideAyuda } from "./filtro.js";
 
 const MAX = { conceptos: 4000, hechos: 14, respuestas: 500, insultos: 200, verbos: 1000, mensaje: 400, hecho: 140 };
@@ -32,6 +34,7 @@ export function contextoLimpio(c) {
   return {
     tema: txt(o.tema),
     inventada: txt(o.inventada, 200),
+    previo: txt(o.previo, MAX.mensaje),
     nombre: txt(o.nombre, 30),
     ultimo: txt(o.ultimo, MAX.mensaje),
     dicho: Array.isArray(o.dicho) ? o.dicho.slice(0, 5).map((d) => ({ c: txt(d?.c), t: txt(d?.t, 160) })) : [],
@@ -44,6 +47,34 @@ export function contextoLimpio(c) {
 export function nivel(cerebro) {
   return UMBRALES.filter((u) => cerebro.total >= u).length;
 }
+
+// Con esta seguridad la red manda. Por debajo prueban primero las reglas, y si no saben, vuelve a opinar ella.
+const SEGURA = 0.75;
+const DUDOSA = 0.4;
+
+/** Lo que la web necesita para dibujar las neuronas. */
+const retrato = ({ clase, seguridad, ocultas, salidas }) => {
+  const corto = (v) => Array.from(v, (x) => Math.round(x * 100) / 100);
+  return { clase, seguridad: Math.round(seguridad * 100) / 100, ocultas: corto(ocultas), salidas: corto(salidas) };
+};
+
+/** "eso era un insulto", "te estaba saludando"… → la intención que tocaba. */
+const ACLARACIONES = [
+  ["preguntar", /\bpregunt/, "una pregunta"], ["insultar", /\binsult/, "un insulto"], ["saludar", /\bsalud/, "un saludo"],
+  ["despedirse", /\bdesped/, "una despedida"], ["agradecer", /\b(?:agradec|gracias)/, "un agradecimiento"],
+  ["piropear", /\b(?:cumplido|piropo|halago)/, "un piropo"], ["reir", /\b(?:risa|riendo|reia)/, "una risa"],
+  ["ensenar", /\b(?:enseñ|explica|leccion)/, "una lección"], ["negar", /\b(?:correccion|corrigiendo|corregia|que no\b)/, "una corrección"],
+  ["asentir", /\b(?:la razon|que si\b|afirma)/, "darte la razón"], ["musica", /\b(?:musica|cancion|tema)\b/, "música"], ["video", /\bvideos?\b/, "un vídeo"],
+  ["inventar", /\b(?:frase|inventa)/, "que dijera algo"], ["disculparse", /\b(?:disculp|perdon)/, "una disculpa"],
+  ["charlar", /\b(?:charla|comentario|conversacion|por hablar)/, "charla de ascensor"],
+];
+function aclaracion(n) {
+  const x = n.match(/^(?:no )?(?:que )?(?:(?:eso|lo de antes|lo anterior|aquello) )?(?:era|te estaba|estaba|queria|quise|te he pedido|te pedi|te pedia)\b(.*)$/);
+  if (!x || n.split(" ").length > 8) return null;
+  return ACLARACIONES.find(([, re]) => re.test(x[1])) || null;
+}
+
+const ERES = /^(?:pero |que |y |pues |anda |oye )*(?:tu )?(?:eres|pareces|serás|seras) (?:muy |mas |tan |bastante |el mas |la mas )?(?:un |una )?(?:pedazo de |cacho de |puto |puta )?(.+)$/;
 
 const mayus = (s) => s.replace(/^([¡¿«"'(.\s]*)(\p{Ll})/u, (_, a, b) => a + b.toUpperCase());
 const tiene = (o, k) => Object.hasOwn(o, k);
@@ -68,9 +99,11 @@ export function responder(cerebro, contexto, mensaje, azar = Math.random) {
     if (!ctx.pendiente && !ctx.inventada && mente.suerte(0.15)) r.texto += mente.coletilla();
   }
   ctx.ultimo = n.slice(0, MAX.mensaje);
+  if (!mente.corrigiendo) ctx.previo = m.slice(0, MAX.mensaje);
   return {
     texto: r.texto, tipo: r.tipo || "texto", contexto: ctx,
     cambiado: (cerebro.cambios || 0) !== antes, nivel: nivel(cerebro), total: cerebro.total,
+    red: mente.mirada && retrato(mente.mirada),
   };
 }
 
@@ -299,12 +332,18 @@ class Mente {
     if (/^[^aeiou\d\s]{4,}$|^(.)\1{3,}$|^[asdfghjkl]{5,}$/.test(n) && !/^(?:j|h)/.test(n)) return this.decir("noPillo");
     if (!n) return /[¿?]/.test(m) ? this.decir("noPillo") : this.decir("risa");
 
+    this.mirada = mirar(this.c.red, m);
+    const { clase, seguridad } = this.mirada;
+
     if (this.ctx.enfado >= 4) {
       this.ctx.enfado -= 2;
-      if (!/perdon|disculp|siento/.test(n)) return this.decir("harto");
+      if (clase !== "disculparse" && !/perdon|disculp|siento/.test(n)) return this.decir("harto");
     }
 
-    const media = this.pedirMedia(n);
+    const aclara = this.ctx.previo && aclaracion(n);
+    if (aclara) return this.recolocarNeuronas(aclara);
+
+    const media = !(seguridad > 0.85 && !/^(?:musica|video)$/.test(clase)) && this.pedirMedia(n);
     if (media) return media;
 
     const orden = this.orden(m, n);
@@ -316,6 +355,12 @@ class Mente {
     if (inventada && this.opinanDe(inventada, n)) return this.decir(/^(?:no|mentira|mal|que va|falso)/.test(n) ? "malaFrase" : "buenaFrase");
 
     this.charlando = true;
+    // "Los árboles tienen hojas" es una lección aunque a la red le suene a insulto, salvo que esté segurísima.
+    const pareceLeccion = clase !== "ensenar" && seguridad < 0.9 && !/[¿?]/.test(m) && analizar(m, this.c.verbos)?.sujeto;
+    if (!pendiente && seguridad >= SEGURA && !pareceLeccion) {
+      const r = this.segunLaRed(clase, m, n);
+      if (r) return r;
+    }
     const social = this.social(m, n, pendiente);
     if (social) return social;
 
@@ -330,7 +375,93 @@ class Mente {
     const leccion = this.leccion(m);
     if (leccion) return leccion;
 
+    if (seguridad >= DUDOSA) {
+      const r = this.segunLaRed(clase, m, n);
+      if (r) return r;
+    }
     return this.divagar(m, n);
+  }
+
+  /** Hace lo que toca con una intención. Devuelve null si no sabe por dónde cogerlo. */
+  segunLaRed(clase, m, n) {
+    const suelto = { insultar: "insultado", saludar: "saludo", despedirse: "despedida", agradecer: "gracias", piropear: "cumplido", reir: "risa" };
+    switch (clase) {
+      case "ensenar":
+        return this.leccion(m);
+      case "preguntar":
+        return this.social(m, n, null) || this.pregunta(m, n, true);
+      case "musica":
+      case "video":
+        this.charlando = false;
+        return { texto: this.decir(clase), tipo: clase };
+      case "inventar":
+        return this.frasePropia("") || this.decir("sinFrase");
+      case "disculparse":
+        this.ctx.enfado = 0;
+        return this.decir("perdon");
+      case "negar":
+        return this.desmentir();
+      case "asentir":
+        return this.confirmar();
+      case "insultar": {
+        const x = n.match(ERES);
+        return x ? this.meDicenQueSoy(x[1], m) : this.meInsultan();
+      }
+      case "saludar":
+        if (/^(?:hola )?(?:que tal|como) (?:estas|andas|vas|te va|va)\b/.test(n)) return this.decir("comoEstas");
+    }
+    return suelto[clase] ? this.decir(suelto[clase]) : null;
+  }
+
+  /** Le han dicho qué quería decir el mensaje anterior: entrena la red y lo intenta otra vez. */
+  recolocarNeuronas([clase, , nombre]) {
+    const m = this.ctx.previo;
+    const veto = motivoVeto(m);
+    this.corrigiendo = true;
+    if (pideAyuda(m)) return AYUDA_SERIA;
+    if (veto) return this.decir(veto);
+    const red = aprender(this.c.red, m, clase, this.azar);
+    if (red) {
+      this.c.red = red;
+      this.tocar();
+    }
+    this.mirada = mirar(this.c.red, m);
+    const antes = this.decir(red ? "redAprende" : "redTerca", { x: nombre });
+    const r = this.segunLaRed(clase, m, normalizar(m));
+    if (!r) return antes;
+    return typeof r === "string" ? `${antes} ${r}` : { ...r, texto: `${antes} ${r.texto}` };
+  }
+
+  desmentir() {
+    const d = this.ctx.dicho;
+    this.ctx.dicho = [];
+    let algo = false;
+    for (const { c, t } of d) {
+      const con = this.concepto(c);
+      const h = con?.h.find((y) => y.t === t);
+      if (!h) continue;
+      algo = true;
+      this.tocar();
+      h.f -= 2;
+      if (h.f <= 0) {
+        con.h.splice(con.h.indexOf(h), 1);
+        this.c.total--;
+        if (!con.h.length) delete this.c.conceptos[c];
+      }
+    }
+    return this.decir(algo || d.length ? "corregido" : "corregidoNada");
+  }
+
+  confirmar() {
+    for (const { c, t } of this.ctx.dicho) {
+      const h = this.concepto(c)?.h.find((y) => y.t === t);
+      if (h) {
+        h.f = Math.min(9, h.f + 1);
+        this.tocar();
+      }
+    }
+    this.ctx.dicho = [];
+    return this.decir("confirmado");
   }
 
   opinanDe(frase, n) {
@@ -421,35 +552,11 @@ class Mente {
     // Correcciones y aplausos
     if (/^(?:no|mentira|falso|que va|eso no|incorrecto|mal|error|te equivocas|estas equivocado|eso (?:es mentira|es falso|no es (?:verdad|cierto|asi))|no es (?:verdad|cierto|asi)|es mentira)$/.test(n.replace(/^(?:que )?no (?=(?:es mentira|te equivocas|eso))/, ""))) {
       if (pendiente?.tipo === "sino") return this.contestaPendiente(pendiente, m, n);
-      const d = this.ctx.dicho;
-      this.ctx.dicho = [];
-      let algo = false;
-      for (const { c, t } of d) {
-        const con = this.concepto(c);
-        const h = con?.h.find((y) => y.t === t);
-        if (!h) continue;
-        algo = true;
-        this.tocar();
-        h.f -= 2;
-        if (h.f <= 0) {
-          con.h.splice(con.h.indexOf(h), 1);
-          this.c.total--;
-          if (!con.h.length) delete this.c.conceptos[c];
-        }
-      }
-      return this.decir(algo || d.length ? "corregido" : "corregidoNada");
+      return this.desmentir();
     }
     if (/^(?:si|muy bien|bien|correcto|exacto|eso es|asi es|verdad|es verdad|cierto|perfecto|bravo|claro|efectivamente|vale|ok)$/.test(n)) {
       if (pendiente?.tipo === "sino") return this.contestaPendiente(pendiente, m, n);
-      for (const { c, t } of this.ctx.dicho) {
-        const h = this.concepto(c)?.h.find((y) => y.t === t);
-        if (h) {
-          h.f = Math.min(9, h.f + 1);
-          this.tocar();
-        }
-      }
-      this.ctx.dicho = [];
-      return this.decir("confirmado");
+      return this.confirmar();
     }
 
     if (/^(?:j[aeiouj]{2,}|(?:ja|je|ji|jo|ha|he)(?: ?(?:ja|je|ji|jo|ha|he))+|lol|xd+)\b/.test(n)) return this.decir("risa");
@@ -459,7 +566,7 @@ class Mente {
     }
 
     // Insultos que le caen
-    x = n.match(/^(?:pero |que |y |pues |anda |oye )*(?:tu )?(?:eres|pareces|serás|seras) (?:muy |mas |tan |bastante |el mas |la mas )?(?:un |una )?(?:pedazo de |cacho de |puto |puta )?(.+)$/);
+    x = n.match(ERES);
     if (x && !/[¿?]/.test(m) && !/^(?:quien|que)\b/.test(n)) return this.meDicenQueSoy(x[1], m);
     if (trocear(n).some((p) => TACOS.has(p) && !/^(?:animal|bestia|burro|burra|cerdo|feo)$/.test(p)) && corto && !analizar(m, this.c.verbos)?.sujeto && !/^(?:que|quien|como)\b/.test(n)) return this.meInsultan();
     if (/\b(?:que te (?:den|jodan|folle un pez)|vete a (?:la mierda|tomar por culo|freir esparragos|paseo)|callate|cierra (?:el pico|la boca)|a la mierda|hij[oa] de)\b/.test(n)) return this.meInsultan();
@@ -521,13 +628,17 @@ class Mente {
 
   // ---------- preguntas ----------
 
-  pregunta(m, n) {
+  pregunta(m, n, forzada = false) {
     const signo = /[¿?]/.test(m);
     const q = n.replace(/^(?:oye|y|pero|a ver|pues|eh|bueno|dime|sabes|tu sabes|me dices|explicame|cuentame)\s+/g, "");
     const empieza = /^(?:que|quien|quienes|como|donde|cuando|cuanto|cuantos|cuanta|cuantas|cual|cuales|por que|para que|de que|a que|en que|con que)\b/.test(q);
     let x = q.match(/^(?:que sabes (?:de|sobre)|hablame de|que me (?:cuentas|dices) de|cuentame (?:algo )?(?:de|sobre)|conoces (?:a )?) ?(.+)$/) || n.match(/^(?:hablame|cuentame (?:algo|cosas)) (?:de|sobre) (.+)$/);
     if (x) return this.contar(x[1], m);
-    if (!signo && !empieza) return null;
+    if (!signo && !empieza) {
+      if (!forzada) return null;
+      const k = this.conceptoEn(q);
+      return k ? this.contar(k, m) : this.noConozco(q, m);
+    }
 
     if (/^que hora|^que dia es|^a que dia/.test(q)) return this.decir("hora");
     const cuenta = q.match(/^(?:cuanto (?:es|son|da|hace)|que (?:es|da)|cuantos son)?\s*((?:\S+ ){0,3}\S*?(?:\d+[+*/-]\d+|\b(?:mas|menos|por|entre)\b)\S*(?: \S+)?)$/);

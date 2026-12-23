@@ -39,6 +39,7 @@ export const RELLENO = conjunto(`
   voy vas va van ir quiero quieres quiere quieren querer puedo puedes puede pueden poder debo debes debe deben
   digo dices dice dicen decir di dime se sabes sabe saben saber creo crees cree pienso piensas gusta gustan gustar
   muero vivo como tomo estoy quiero necesito trabajo
+  cuentame explicame dime sepas sabias idea acuerdas suena digas demonios narices diablos trata
   cosa cosas vez veces favor gracias hola adios dia dias tarde tardes noche noches verdad mentira
   uno dos tres cuatro cinco seis siete ocho nueve diez cien mil primero segundo tercero
   gran grande grandes pequeño pequeña bonito bonita feo fea nuevo nueva viejo vieja

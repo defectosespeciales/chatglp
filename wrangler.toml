@@ -4,7 +4,7 @@ compatibility_date = "2026-12-01"
 
 # Páginas que pueden hablar con el cerebro, separadas por comas.
 [vars]
-ORIGENES = "https://defectosespeciales.github.io,http://localhost:8080"
+ORIGENES = "https://defectosespeciales.github.io"
 
 [[durable_objects.bindings]]
 name = "CEREBRO"
