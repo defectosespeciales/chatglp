@@ -230,12 +230,16 @@ class Mente {
     let c = this.concepto(clave);
     if (!c) {
       if (Object.keys(this.c.conceptos).length >= MAX.conceptos) this.olvidarElMasFlojo();
-      const esPlural = pl && /s$/.test(normalizar(suj.nucleo).split(" ")[0]);
+      const esPlural = pl && !/ y /.test(suj.nucleo) && /s$/.test(normalizar(suj.nucleo).split(" ")[0]);
       let nombre = suj.nucleo;
       if (esPlural) nombre = [claveConTildes(pares(nombre)[0].o), ...pares(nombre).slice(1).map((x) => x.o)].join(" ");
       if (suj.det) nombre = nombre.charAt(0).toLowerCase() + nombre.slice(1);
       c = this.c.conceptos[clave] = { n: nombre, d: articulo(suj.det, clave), h: [] };
-    } else if (!c.d && suj.det) c.d = articulo(suj.det, clave);
+    } else {
+      if (!c.d && suj.det) c.d = articulo(suj.det, clave);
+      // De "los volcanes" se quedó con "volcan"; si luego oye "un volcán", aprende la tilde.
+      if (suj.nucleo.toLowerCase() !== c.n.toLowerCase() && normalizar(suj.nucleo) === normalizar(c.n) && /[áéíóú]/i.test(suj.nucleo) && !/[áéíóú]/i.test(c.n)) c.n = suj.nucleo;
+    }
     return clave;
   }
 

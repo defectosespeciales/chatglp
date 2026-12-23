@@ -287,3 +287,12 @@ test("ata cabos con lo que sabe, también cuando la respuesta es que no", () => 
   assert.match(di("¿Con qué se piensa?").texto, /cerebro/);
   assert.equal(cerebro.total, total);
 });
+
+test("escribe bien los nombres", () => {
+  const { cerebro, di } = charla();
+  di("Magallanes y Elcano dieron la vuelta al mundo");
+  assert.match(di("¿Quién dio la vuelta al mundo?").texto, /Magallanes y Elcano/);
+  di("Los volcanes escupen lava");
+  di("Un volcán es una montaña");
+  assert.equal(cerebro.conceptos.volcan.n, "volcán");
+});
