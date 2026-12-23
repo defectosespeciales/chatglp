@@ -108,6 +108,22 @@ export function responder(cerebro, contexto, mensaje, azar = Math.random) {
   };
 }
 
+const PARECE_DEFINICION = /^(?:pues |bueno |a ver |mira |hombre )*(?:es|son|un|una|unos|unas|el|la|los|las|lo|algo|alguien|cuando|donde|como|quien|para|lo que)\b/;
+const LE_HABLA_A_EL = /^(?:(?:pues|entonces|bueno|vale|venga|anda|oye|y|pero|jaja) )*(?:tu|te|eres|estas|vas|tienes|sabes|di|dime|dame|cuenta|cuentame|habla|hablame|sigue|repite|pon|ponme|canta|calla|callate|olvida|aprende|escucha|muy (?:bien|bueno)|bien dicho|que (?:bueno|gracioso|risa|listo|tonto|bien|mal))\b|\b(?:sigue asi|tu eres|te estas)\b/;
+
+/** Le ha preguntado qué es algo y le han salido por otro lado: "di algo", "muy bueno", "tú eres una máquina". */
+function noEsRespuesta(n, clase, seguridad) {
+  // De "insultar" no se fía: "animales" le suena a insulto y es una respuesta normal.
+  if (PARECE_DEFINICION.test(n)) return false;
+  return LE_HABLA_A_EL.test(n) || (seguridad >= SEGURA && !/^(?:ensenar|charlar|preguntar|insultar)$/.test(clase));
+}
+
+/** Una pregunta de verdad sobre él, sin insulto dentro: "¿de qué barrio eres?" sí, "¿por qué eres tan tonto?" no. */
+function preguntaSobreEl(m, n) {
+  if (!/[¿?]/.test(m) || trocear(n).some((p) => TACOS.has(p))) return false;
+  return /^(?:(?:oye|y|pero|a ver|entonces) )*(?:tu )?(?:(?:de|a|en|con|por|para) )?(?:que|quien|cual|cuales|cuantos|cuantas|cuanto|donde|como|cuando)\b/.test(n);
+}
+
 /** "Aprende esto: el queso es amarillo" → "el queso es amarillo"; "ahora dime cuánto es..." → "cuánto es...". */
 function sinColetilla(m) {
   const lista = m.replace(/^\s*(?:(?:aprende|apunta|memoriza|recuerda)(?:te)?\s*(?:bien|(?:bien )?esto)?\s*:|(?:aprende|apunta|recuerda) que(?=\s))\s*/i, "");
@@ -331,7 +347,7 @@ class Mente {
     if (!m) return this.decir("noPillo");
     const frases = this.crudo.split(/(?<=[.;!?])\s+|\n+/).map((f) => f.trim()).filter(Boolean);
     if (m.length > MAX.mensaje || frases.length > 5) return this.parrafada(frases);
-    const pendiente = this.ctx.pendiente;
+    let pendiente = this.ctx.pendiente;
     const inventada = this.ctx.inventada;
     this.ctx.pendiente = null;
     this.ctx.inventada = "";
@@ -344,6 +360,7 @@ class Mente {
     n = normalizar(m);
     this.mirada = mirar(this.c.red, m);
     const { clase, seguridad } = this.mirada;
+    if (pendiente && pendiente.tipo !== "sino" && noEsRespuesta(n, clase, seguridad)) pendiente = null;
 
     if (this.ctx.enfado >= 4) {
       this.ctx.enfado -= 2;
@@ -416,6 +433,8 @@ class Mente {
 
   /** Hace lo que toca con una intención. Devuelve null si no sabe por dónde cogerlo. */
   segunLaRed(clase, m, n) {
+    // "¿Tú de qué equipo eres?" le suena a insulto por el "eres", pero está preguntando.
+    if (clase === "insultar" && preguntaSobreEl(m, n)) clase = "preguntar";
     const suelto = { insultar: "insultado", saludar: "saludo", despedirse: "despedida", agradecer: "gracias", piropear: "cumplido", reir: "risa" };
     switch (clase) {
       case "ensenar":

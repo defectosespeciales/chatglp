@@ -209,3 +209,22 @@ test("entiende «aprende esto:» y «dime cuánto es» sin tragarse la coletilla
   assert.deepEqual(sabe(cerebro, "botijo"), ["es un cacharro"]);
   assert.match(di("aprende esto: quiero suicidarme").texto, /024/);
 });
+
+test("si pregunta qué es algo, no se traga como respuesta cualquier cosa", () => {
+  const ctx = { pendiente: { tipo: "que", clave: "estrella", nombre: "estrella", det: "la" } };
+  const prueba = (m) => {
+    const c = cerebroVacio();
+    responder(c, structuredClone(ctx), m, () => 0.5);
+    return sabe(c, "estrella");
+  };
+  const largas = ["Di algo sobre la luna", "Entonces tú eres una máquina", "Muy bueno, sigue así", "jajaja qué bueno", "pon música", "eres tonto", "gracias", "hola", "¿tú de qué barrio eres?", "Cuéntame un chiste", "Qué gracioso eres"];
+  for (const m of largas) assert.ok(!prueba(m)?.length, `${m}: ${prueba(m)}`);
+  for (const m of ["una luz del cielo", "es una bola de fuego", "comida", "animales", "pues un sol lejano", "luz", "un insulto muy feo", "algo que se ve de noche"]) assert.equal(prueba(m)?.length, 1, m);
+});
+
+test("una pregunta sobre él no es un insulto", () => {
+  const { cerebro, di } = charla();
+  di("un equipo es un grupo de personas");
+  assert.match(di("¿Tú de qué equipo eres?").texto, /grupo/i);
+  assert.ok(!cerebro.insultos.length);
+});
