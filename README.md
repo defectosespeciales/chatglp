@@ -10,6 +10,7 @@ Estupidez Artificial. Una IA tonta de remate, borde y maleducada que empieza sin
 | `¿qué es un perro?` | Lo suelta, o pregunta si no lo sabe |
 | `eso es mentira` | Olvida lo último que ha dicho o aprendido |
 | `cuando te diga hola, di qué pasa` | Aprende a contestar eso |
+| `di algo` | Inventa una frase imitando cómo le hablan. Dile `bien` o `mal` y aprende |
 | `olvida el perro` | Lo borra de la cabeza |
 | `pon música` / `pon un vídeo` | Algo al azar de Bandcamp / YouTube |
 
@@ -19,6 +20,7 @@ Cuanto más sabe, mejor habla: pasa de gruñir a dar la chapa como un cuñado de
 
 - `index.html`, `css/`, `img/`, `sfx/`: la web, que sirve GitHub Pages.
 - `js/cerebro.js`: el motor que aprende. `js/lengua.js` entiende frases, `js/frases.js` es su repertorio y `js/filtro.js` lo que se niega a aprender.
+- `js/habla.js`: cómo inventa frases. Solo apunta qué palabra sigue a cuál, no guarda los mensajes. Se salta las frases con datos íntimos o nombres que no conoce.
 - `worker/`: el servidor de Cloudflare. Guarda el cerebro común en JSON y busca canciones y vídeos.
 - `js/config.js`: la dirección de ese servidor. Si está vacía, funciona en modo de prueba y lo olvida todo al cerrar.
 

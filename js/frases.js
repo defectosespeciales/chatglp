@@ -209,7 +209,7 @@ export const FRASES = {
   },
   ayuda: {
     bruto: ["Tú decir: «un perro es un animal». Yo aprender. Tú preguntar: «¿qué es un perro?». Yo decir. También «pon música» y «pon un vídeo». Fácil, {i}."],
-    cunao: ["A ver, {i}, despacito: me dices «un perro es un animal» y me lo aprendo. Me preguntas «¿qué es un perro?» y te lo suelto. Si me equivoco, dices «eso es mentira». Con «cuando te diga hola, di qué pasa» me enseñas a contestar. Y también está «pon música» y «pon un vídeo»."],
+    cunao: ["A ver, {i}, despacito: me dices «un perro es un animal» y me lo aprendo. Me preguntas «¿qué es un perro?» y te lo suelto. Si me equivoco, dices «eso es mentira». Con «cuando te diga hola, di qué pasa» me enseñas a contestar. Con «di algo» me invento yo una frase. Y también está «pon música» y «pon un vídeo»."],
   },
   mucho: {
     bruto: ["Muchas palabras. Cabeza llena. Decir corto, {i}."],
@@ -226,6 +226,22 @@ export const FRASES = {
   disparate: {
     bruto: ["Yo pensar: {f}. Uh.", "¡{f}! ¿No?"],
     cunao: ["Pues yo digo que {f}. Lo leí en un sobre de azúcar.", "¿Sabes qué? {f}. Y no me lleves la contraria, {i}."],
+  },
+  inventa: {
+    bruto: ["{g}. Frase mía. Yo hacer solo.", "¡{g}! Uh, uh.", "{g}.", "Uh... {g}. ¿Bien?"],
+    cunao: ["{g}.", "{g}. Y punto.", "Como decía mi abuelo: {g}.", "{g}. Esa es mía, {i}, apúntatela.", "Mira lo que te digo: {g}.", "{g}. Y si no te gusta, dos piedras."],
+  },
+  buenaFrase: {
+    bruto: ["¡Gustar! Yo decir más así.", "Uh, uh. Yo poeta."],
+    cunao: ["¿A que sí? Es que tengo un pico de oro, {i}.", "Gracias. Lo voy a mandar imprimir en un cenicero."],
+  },
+  malaFrase: {
+    bruto: ["¿No bien? Grrr. Yo no decir más.", "Uh. Frase mala. Fuera."],
+    cunao: ["Es que no estás preparado para mi obra, {i}.", "Vale, esa no me ha quedado fina. La culpa es tuya, que me has enseñado así."],
+  },
+  sinFrase: {
+    bruto: ["Yo pocas palabras. Tú hablar más. Yo copiar."],
+    cunao: ["Ahora mismo estoy en blanco, {i}. Cuéntame cosas y ya verás qué labia."],
   },
   silogismo: {
     bruto: ["{f}. Entonces {x} y {y} ser lo mismo. Yo listo."],

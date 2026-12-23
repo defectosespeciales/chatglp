@@ -29,6 +29,9 @@ export function motivoVeto(texto) {
   return null;
 }
 
+/** ¿Lleva una acusación o un insulto? Solo importa si además nombra a alguien. */
+export const acusa = (texto) => DELITO.test(sinDisfraz(String(texto)));
+
 export const esOdio = (texto) => {
   const t = sinDisfraz(String(texto));
   return SLURS.test(t);

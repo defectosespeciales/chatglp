@@ -5,6 +5,7 @@
 //     n nombre · d artículo · h hechos (t texto, k familia del verbo, f fuerza, no negado, pl plural)
 //   respuestas: [ { si: "que pasa", di: "tu tia la coja", f: 1 } ]
 //   verbos / insultos: palabras que ha pillado por su cuenta
+//   habla: qué palabra suele seguir a cuál, para inventar frases (ver habla.js)
 //
 // `responder` recibe el cerebro compartido y el contexto privado de una conversación,
 // modifica ambos y devuelve lo que contesta.
@@ -13,6 +14,7 @@ import {
   RELLENO, DETERMINANTES, VERBOS, INFINITIVOS, INFINITIVO_DE,
 } from "./lengua.js";
 import { INSULTOS, FRASES, AYUDA_SERIA } from "./frases.js";
+import { escuchar, inventar, olvidarHabla, valorar, vocabulario } from "./habla.js";
 import { motivoVeto, esOdio, pideAyuda } from "./filtro.js";
 
 const MAX = { conceptos: 4000, hechos: 14, respuestas: 500, insultos: 200, verbos: 1000, mensaje: 400, hecho: 140 };
@@ -20,7 +22,7 @@ const UMBRALES = [4, 14, 40];
 const PARTE_CUNAO = [0, 0.35, 0.75, 1];
 
 export const cerebroVacio = () => ({
-  version: 1, nombre: "ChatGLP", total: 0, conceptos: {}, respuestas: [], verbos: {}, insultos: [],
+  version: 1, nombre: "ChatGLP", total: 0, conceptos: {}, respuestas: [], verbos: {}, insultos: [], habla: {},
 });
 
 export function contextoLimpio(c) {
@@ -29,6 +31,7 @@ export function contextoLimpio(c) {
   const p = o.pendiente && typeof o.pendiente === "object" ? o.pendiente : null;
   return {
     tema: txt(o.tema),
+    inventada: txt(o.inventada, 200),
     nombre: txt(o.nombre, 30),
     ultimo: txt(o.ultimo, MAX.mensaje),
     dicho: Array.isArray(o.dicho) ? o.dicho.slice(0, 5).map((d) => ({ c: txt(d?.c), t: txt(d?.t, 160) })) : [],
@@ -57,8 +60,13 @@ export function responder(cerebro, contexto, mensaje, azar = Math.random) {
   const n = normalizar(m);
   const antes = cerebro.cambios || 0;
   const mente = new Mente(cerebro, ctx, azar);
+  if (!cerebro.habla) mente.heredarHabla();
   let r = mente.pensar(m, n);
   if (typeof r === "string") r = { texto: r };
+  if (mente.charlando) {
+    if (escuchar(cerebro, m, ctx.nombre)) mente.tocar();
+    if (!ctx.pendiente && !ctx.inventada && mente.suerte(0.15)) r.texto += mente.coletilla();
+  }
   ctx.ultimo = n.slice(0, MAX.mensaje);
   return {
     texto: r.texto, tipo: r.tipo || "texto", contexto: ctx,
@@ -104,6 +112,28 @@ class Mente {
     if (v.f && !cunao) v.f = primitivo(v.f);
     let s = lista[i].replace(/\{(\w+)\}/g, (_, k) => (/^i\d?$/.test(k) ? insulto() : v[k] ?? ""));
     return s.replace(/(^|(?<!\.\.)[.!?]\s+|\n)([¡¿«"]*)(\p{Ll})/gu, (_, a, b, c) => a + b + c.toUpperCase());
+  }
+
+  /** Una frase suya, sin plantilla. Cuanto más vocabulario tiene, más se suelta. */
+  frasePropia(tema = this.ctx.tema) {
+    const g = inventar(this.c, this.azar, tema);
+    if (!g) return null;
+    this.ctx.dicho = [];
+    this.ctx.inventada = g;
+    return this.decir("inventa", { g });
+  }
+  coletilla() {
+    const g = inventar(this.c, this.azar);
+    return g ? ` ${mayus(g)}.` : "";
+  }
+  ganasDeInventar() {
+    return Math.min(0.7, vocabulario(this.c) / 120);
+  }
+  /** Un cerebro de antes de saber inventar empieza por lo que ya le habían enseñado. */
+  heredarHabla() {
+    this.c.habla = {};
+    for (const [k, c] of Object.entries(this.c.conceptos)) for (const h of c.h) escuchar(this.c, this.frase(k, h));
+    this.tocar();
   }
 
   // ---------- memoria ----------
@@ -261,7 +291,9 @@ class Mente {
     if (!m) return this.decir("noPillo");
     if (m.length > MAX.mensaje) return this.decir("mucho");
     const pendiente = this.ctx.pendiente;
+    const inventada = this.ctx.inventada;
     this.ctx.pendiente = null;
+    this.ctx.inventada = "";
     if (esOdio(m)) return this.decir("odio");
     if (motivoVeto(m) === "personal") return this.decir("personal");
     if (/^[^aeiou\d\s]{4,}$|^(.)\1{3,}$|^[asdfghjkl]{5,}$/.test(n) && !/^(?:j|h)/.test(n)) return this.decir("noPillo");
@@ -281,6 +313,9 @@ class Mente {
     const aprendida = this.respuestaAprendida(n, 0.99);
     if (aprendida) return aprendida;
 
+    if (inventada && this.opinanDe(inventada, n)) return this.decir(/^(?:no|mentira|mal|que va|falso)/.test(n) ? "malaFrase" : "buenaFrase");
+
+    this.charlando = true;
     const social = this.social(m, n, pendiente);
     if (social) return social;
 
@@ -296,6 +331,15 @@ class Mente {
     if (leccion) return leccion;
 
     return this.divagar(m, n);
+  }
+
+  opinanDe(frase, n) {
+    const bien = /^(?:si|muy bien|bien|jaj\w*|jej\w*|muy buena?|buenisima|bravo|que bueno|me gusta|exacto|genial|verdad|es verdad)$/.test(n);
+    const mal = /^(?:no|mentira|mal|muy mal|eso no|que va|falso|eso es mentira|es mentira|no tiene sentido|eso no tiene sentido)$/.test(n);
+    if (!bien && !mal) return false;
+    valorar(this.c, frase, bien ? 1 : -1);
+    this.tocar();
+    return true;
   }
 
   pedirMedia(n) {
@@ -340,8 +384,11 @@ class Mente {
         return this.decir("olvidaX", { x: x[1] });
       }
       const nombre = this.nombrar(clave);
+      if (this.concepto(clave)) olvidarHabla(this.c, clave);
       return this.borrar(clave) ? this.decir("olvidaX", { x: nombre }) : this.decir("corregidoNada");
     }
+    if (/^(?:di(?:me)? algo|habla|hablame|cuentame algo|inventa(?:te)?(?: algo| una frase)?|di(?:me)? una frase|suelta una frase|filosofa)(?: tuya| tuyo| nuevo| mas)?$/.test(n) || /^otra(?: frase)?$/.test(n))
+      return this.frasePropia("") || this.decir("sinFrase");
     if (/^(?:ayuda|ayudame|como funcionas?|que puedo (?:hacer|decir)|que puedes hacer|como te enseño|como aprendes)\b/.test(n)) return this.decir("ayuda");
     if (/^(?:que|cuanto|cuantas cosas) (?:cosas )?(?:sabes|has aprendido|conoces)(?: hacer| ya)?$/.test(n)) {
       const k = this.otroConcepto("");
@@ -771,6 +818,10 @@ class Mente {
     if (casi) return casi;
     if (n.length > 3 && n === this.ctx.ultimo) return this.decir("repite");
     const k = this.conceptoEn(n);
+    if (this.suerte(this.ganasDeInventar())) {
+      const propia = this.frasePropia(k || this.ctx.tema);
+      if (propia) return propia;
+    }
     if (k && this.concepto(k).h.length && this.suerte(0.75)) {
       const h = this.uno(this.concepto(k).h);
       this.ctx.tema = k;
