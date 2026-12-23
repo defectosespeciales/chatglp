@@ -80,6 +80,7 @@ const VOCATIVO = /\s*,\s*(?:t[ií]o|t[ií]a|chaval|colega|macho|hombre|mujer|maj
 
 /** Deja la frase en lo que importa y en su orden normal. */
 export function sinRodeos(m, esVerbo) {
+  const verbo = (w) => pares(w).some(esVerbo);
   let s = m.replace(COLA, "");
   if (!/[¿?]/.test(s)) {
     const pelada = s.replace(/^[¡\s]+|\s*!+\s*$/g, "").replace(LLAMADA, "").replace(VOCATIVO, "");
@@ -92,10 +93,10 @@ export function sinRodeos(m, esVerbo) {
   if (t && t.split(" ").length > 2) s = t;
   // "El Guernica lo pintó Picasso" → "Picasso pintó el Guernica"
   let x = s.match(/^((?:el|la|los|las)\s+\S+(?:\s+\S+)?)\s+(lo|la|los|las)\s+(\S+)\s+((?:(?:el|la|los|las|un|una)\s+)?\p{L}+(?:\s+\p{Lu}\p{L}+)*)[.!]*$/iu);
-  if (x && (esVerbo(pares(x[3])[0]) || /[ae]n?$/i.test(x[3])) && !/^(?:que|de|del)$/i.test(x[3]) && !pares(x[1]).slice(1).some(esVerbo)) return `${x[4]} ${x[3]} ${x[1].replace(/^\S+/, (d) => d.toLowerCase())}`;
+  if (x && (verbo(x[3]) || (/[ae]n?$/i.test(x[3]) && /^(?:el|la|los|las|un|una)\s/i.test(x[4]))) && !/^(?:de|del|a|al|en|con|por|para|y|que)\s/i.test(x[4]) && !/^(?:que|de|del)$/i.test(x[3]) && !pares(x[1]).slice(1).some(esVerbo)) return `${x[4]} ${x[3]} ${x[1].replace(/^\S+/, (d) => d.toLowerCase())}`;
   // "En 1912 se hundió el Titanic" → "El Titanic se hundió en 1912"
   x = s.match(/^((?:en|a)\s+(?:\S+\s+){1,3}?)(se\s+)?(\p{L}+(?:ó|a|e|an|en|on))\s+((?:el|la|los|las)\s+\S+(?:\s+\S+)?)[.!]*$/iu);
-  if (x && (x[2] || esVerbo(pares(x[3])[0])) && !/\b(?:ver|qui[eé]n|qu[eé])\b/i.test(x[1]) && !/^a\s+(?:los|las|el|la|un|una|mi|tu)\b/i.test(x[1])) return `${x[4].replace(/[.!]+$/, "")} ${x[2] || ""}${x[3]} ${x[1].trim().replace(/^\S/, (c) => c.toLowerCase())}`;
+  if (x && (x[2] || verbo(x[3])) && !/\b(?:ver|qui[eé]n|qu[eé])\b/i.test(x[1]) && !/^a\s+(?:los|las|el|la|un|una|mi|tu)\b/i.test(x[1])) return `${x[4].replace(/[.!]+$/, "")} ${x[2] || ""}${x[3]} ${x[1].trim().replace(/^\S/, (c) => c.toLowerCase())}`;
   return s;
 }
 

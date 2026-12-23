@@ -233,9 +233,11 @@ class Mente {
       const esPlural = pl && !/ y /.test(suj.nucleo) && /s$/.test(normalizar(suj.nucleo).split(" ")[0]);
       let nombre = suj.nucleo;
       if (esPlural) nombre = [claveConTildes(pares(nombre)[0].o), ...pares(nombre).slice(1).map((x) => x.o)].join(" ");
-      if (suj.det) nombre = nombre.charAt(0).toLowerCase() + nombre.slice(1);
+      // "El Danubio" es un nombre propio; "EL PERRO" es que grita.
+      if (nombre.length > 1 && nombre === nombre.toUpperCase()) nombre = nombre.toLowerCase();
       c = this.c.conceptos[clave] = { n: nombre, d: articulo(suj.det, clave), h: [] };
     } else {
+      if (/^\p{Lu}\p{Ll}/u.test(suj.nucleo) && /^\p{Ll}/u.test(c.n) && suj.det && !pl) c.n = c.n.charAt(0).toUpperCase() + c.n.slice(1);
       if (!c.d && suj.det) c.d = articulo(suj.det, clave);
       // De "los volcanes" se quedó con "volcan"; si luego oye "un volcán", aprende la tilde.
       if (suj.nucleo.toLowerCase() !== c.n.toLowerCase() && normalizar(suj.nucleo) === normalizar(c.n) && /[áéíóú]/i.test(suj.nucleo) && !/[áéíóú]/i.test(c.n)) c.n = suj.nucleo;
@@ -764,7 +766,7 @@ class Mente {
     x = n.match(ERES);
     if (x && !/[¿?]/.test(m) && !/^(?:quien|que)\b/.test(n)) return this.meDicenQueSoy(x[1], m);
     if (trocear(n).some((p) => TACOS.has(p) && !/^(?:animal|bestia|burro|burra|cerdo|feo)$/.test(p)) && corto && !analizar(m, this.c.verbos)?.sujeto && !/^(?:que|quien|como)\b/.test(n)) return this.meInsultan();
-    if (/\b(?:que te (?:den|jodan|folle un pez)|vete a (?:la mierda|tomar por culo|freir esparragos|paseo)|callate|cierra (?:el pico|la boca)|a la mierda|hij[oa] de)\b/.test(n)) return this.meInsultan();
+    if (/\b(?:que te (?:den|jodan|folle un pez)|vete a (?:la mierda|tomar por culo|freir esparragos|paseo)|callate|cierra (?:el pico|la boca)|a la mierda|hij[oa] de (?:puta|perra|la gran\w*|mala madre|tu madre))\b/.test(n)) return this.meInsultan();
 
     if (/^(?:hola|holi|buenas|buenos dias|buen dia|hey|ey|saludos|que tal|que pasa|que hay|aupa|hola que tal|hola buenas)\b/.test(n) && n.split(" ").length <= 4) return this.decir("saludo");
     if (/^(?:adios|chao|hasta (?:luego|mañana|pronto|la vista|otra)|me voy|nos vemos|agur|buenas noches)\b/.test(n) && corto) return this.decir("despedida");
@@ -858,6 +860,9 @@ class Mente {
 
   /** Desmonta la pregunta y busca la respuesta en todo lo que sabe (js/preguntas.js). */
   buscar(frase, m, q) {
+    // "¿Qué es un barco?": si tiene la ficha, no hay más que hablar.
+    const ficha = normalizar(frase).match(/^(?:y )?(?:que|quien|quienes) (?:es|son|era|eran|fue|fueron) (.+)$/);
+    if (ficha && !/^(?:el|la|los|las) (?:que|de)\b/.test(ficha[1]) && this.concepto(claveDe(ficha[1]))?.h.length) return this.contar(ficha[1], m);
     const p = entender(frase, this.c.verbos);
     if (!p) return this.noConozco(q, m) || this.decir("noPillo");
     this.ctx.pregunta = frase.slice(0, 160);
@@ -869,7 +874,7 @@ class Mente {
       if (h) return this.recordar(k, [h]);
     }
     const clave = this.conceptoDe(p);
-    if (clave && !p.deQuien && (/^(?:que|cual|como|persona|uso|causa)$/.test(p.tipo) || p.haciendo) && (!p.prep || p.tipo === "uso" || p.tipo === "causa")) {
+    if (clave && !p.deQuien && !(p.tipo === "persona" && p.pideTener) && (/^(?:que|cual|como|persona|uso|causa)$/.test(p.tipo) || p.haciendo) && (!p.prep || p.tipo === "uso" || p.tipo === "causa")) {
       const hechos = loQueToca(p, this.concepto(clave));
       if (hechos?.length === this.concepto(clave).h.length && !p.haciendo) return this.contar(clave, m);
       if (hechos) return this.recordar(clave, hechos);

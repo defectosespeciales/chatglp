@@ -54,6 +54,7 @@ export const INFINITIVOS = conjunto(`
   arreglar reparar conducir correr comer beber vivir morder barrer leer escribir romper vender aprender comprender
   meter coger responder abrir subir partir recibir existir sufrir cubrir lamer toser crecer nacer parecer conocer
   ofrecer producir traducir pertenecer aparecer desaparecer obedecer iluminar calentar enfriar alimentar
+  durar lanzar marcar agujerear apagar clavar disparar esperar celebrar separar cruzar conquistar avisar proteger masticar atrapar cultivar defender trepar cuidar aplicar tardar perseguir medir remontar repartir preparar estudiar
 `);
 const IRREGULARES = `
   obtiene obtienen consiste consisten decia decian vivia vivian creia creian escribia escribian comia comian bebia bebian
@@ -87,7 +88,7 @@ for (const inf of INFINITIVOS) {
 
 const PASADOS = conjunto("hizo hicieron dijo dijeron dio dieron tuvo tuvieron vino vinieron puso pusieron quiso quisieron pudo pudieron supo supieron hubo anduvo estuvo estuvieron detuvo mantuvo obtuvo trajo trajeron");
 /** "pintó", "descubrieron", "hizo". Mira la palabra tal como se escribió: sin tilde, "invento" es otra cosa. */
-export const esPasado = (palabra) => /^\p{L}{2,}ó$/iu.test(palabra) || /^\p{L}{2,}(?:aron|[iyj]eron|aban?|[dpr]uso|pusieron|dujo)$/iu.test(palabra) || PASADOS.has(normalizar(palabra));
+export const esPasado = (palabra) => !/[áéíóú]\p{L}*aban?$/iu.test(palabra) && (/^\p{L}{2,}ó$/iu.test(palabra) || /^\p{L}{2,}(?:aron|[iyj]eron|aban?|[dpr]uso|pusieron|dujo)$/iu.test(palabra) || PASADOS.has(normalizar(palabra)));
 
 /** Alguien ha aporreado el teclado: la mitad de las palabras no hay quien las pronuncie. */
 export function esTeclazo(texto) {
@@ -194,6 +195,8 @@ export function analizar(texto, conocidos = {}) {
   for (let j = 0; j < Math.min(ps.length, 8); j++) {
     const trasSe = j > 0 && ps[j - 1].n === "se" && /[ae]n?$/.test(ps[j].n); // "el agua se congela"
     if (!esVerbo(ps[j]) && !trasSe) continue;
+    // Van Gogh no va a ninguna parte, y en "Miró pintó" el que pinta es Miró.
+    if (j === 0 && ps[1] && /^\p{Lu}\p{Ll}/u.test(ps[0].o) && (/^\p{Lu}\p{Ll}/u.test(ps[1].o) || esPasado(ps[1].o))) continue;
     if (j === 0 && conDet && ps[0].n === "esta" && !/á/i.test(ps[0].o)) continue; // "esta mesa..."
     if (j === 1 && conDet) continue; // "la cocina..." es nombre, no verbo
     if (j > 0 && /^(que|de|del|con|para|por)$/.test(ps[j - 1].n)) continue;

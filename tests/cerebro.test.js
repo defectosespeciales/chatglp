@@ -406,3 +406,21 @@ test("lo que le han repetido mucho no lo cambia a la primera", () => {
   di("El triángulo tiene ocho lados");
   assert.deepEqual(sabe(cerebro, "triangulo"), ["tiene ocho lados"]);
 });
+
+test("no confunde nombres propios con verbos ni desordena las frases", () => {
+  const casos = [["Van Gogh pintó Los girasoles", "van gogh"], ["Miró pintó estrellas", "miro"], ["El ecuador divide la Tierra en dos mitades", "ecuador"], ["La tilde marca la sílaba fuerte", "tilde"], ["Las arterias sacan la sangre del corazón", "arteria"]];
+  for (const [m, clave] of casos) {
+    const { cerebro, di } = charla();
+    di(m);
+    assert.deepEqual(Object.keys(cerebro.conceptos), [clave], m);
+  }
+});
+
+test("encuentra sitios, momentos y ríos", () => {
+  const { di, nuevaVisita } = charla();
+  for (const m of ["La capital de Austria es Viena", "El río es agua que corre", "El Danubio pasa por Viena", "Los peces respiran por las branquias", "El gallo canta al amanecer", "El barco es un vehículo que flota", "El agua es un líquido", "El agua está hecha de hidrógeno"]) di(m);
+  for (const [q, bien] of [["¿Qué río pasa por Viena?", /Danubio/], ["¿Por dónde respiran los peces?", /^Los peces.*branquias\.$/], ["¿Cuándo canta el gallo?", /^El gallo.*amanecer\.$/], ["¿Qué es un barco?", /^El barco.*flota\.$/], ["¿De qué está hecha el agua?", /hidrógeno/]]) {
+    nuevaVisita();
+    assert.match(di(q).texto, bien, q);
+  }
+});

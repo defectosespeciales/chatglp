@@ -56,6 +56,7 @@ const IGUALES = mapa(`
   sal: sal sac sald
   com: com aliment
   larg: larg
+  mont: mont montañ
   piens: pens`);
 
 // Si la pregunta dice lo de la izquierda, también le vale encontrar lo de la derecha.
@@ -88,8 +89,10 @@ function reducir(p) {
   if (s.length > 5) s = s.replace(/ad[oa]$/, "");
   if (s.length > 5) s = s.replace(/(?:[aei]mos?|aban?|aron|[iy]eron)$/, "");
   if (s.length > 6) s = s.replace(/(?:ian?|io|yo)$/, "");
+  const entera = s;
   if (s.length > 4) s = s.replace(/[ae]n$/, "");
-  if (s.length > 3) s = s.replace(/(?:[aei]r|[aeo])$/, "");
+  if (s.length > 3 && (s === entera || !/[aei]r$/.test(s))) s = s.replace(/(?:[aei]r|[aeo])$/, "");
+  if (s.length > 4) s = s.replace(/i$/, ""); // "limpia" y "limpian"
   s = s.replace(/(?<![qg])ue/, "o").replace(/ie(?=.)/, "e").replace(/gu$/, "g").replace(/qu$/, "c").replace(/z$/, "c");
   return IGUALES.get(s) || (IGUALES.get(s.replace(/c$/, "z")) ?? s);
 }
@@ -107,7 +110,7 @@ const OPCIONALES = conjunto(`
 const INTERROGATIVOS = conjunto("que quien quienes cual cuales cuando cuanto cuanta cuantos cuantas donde adonde como");
 const PREPOSICIONES = conjunto("a de en con para por sobre desde");
 const COLORES = /\b(?:roj|azul|verd|amarill|negr|blanc|gris|marron|naranja|morad|rosa|violeta|dorad|platead)\p{L}*/u;
-const FECHA = /\b\d{3,4}\b|\bsiglo\b|\bhace (?:\S+ ){0,3}(?:años|siglos|dias|meses)\b|\b(?:noche|dia|mañana|tarde|madrugada|lunes|martes|miercoles|jueves|viernes|sabado|domingo|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|primavera|verano|otoño|invierno|navidad)\b/;
+const FECHA = /\b\d{3,4}\b|\bsiglo\b|\bhace (?:\S+ ){0,3}(?:años|siglos|dias|meses)\b|\b(?:noche|amanecer|anochecer|mediodia|dia|mañana|tarde|madrugada|lunes|martes|miercoles|jueves|viernes|sabado|domingo|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|primavera|verano|otoño|invierno|navidad)\b/;
 const CREAR = /^(?:pint|escrib|invent|compon|cre|constr|descubr|fabric|hac|explic)$/;
 
 /** Las palabras de una frase que cuentan, ya reducidas. */
@@ -257,8 +260,10 @@ function conClase(p) {
 
 function cerrar(p) {
   const todas = utiles(p.resto);
+  // Viena no es de venir.
+  const ciudades = p.resto.filter((x) => /^\p{Lu}\p{Ll}/u.test(x.o) && !PAJA.has(x.n) && !VERBOS.has(x.n)).map((x) => canon(x.n));
   p.pideTener = todas.includes("tener");
-  p.quiere = [...new Set(todas.filter((c) => !OPCIONALES.has(c)))];
+  p.quiere = [...new Set(todas.filter((c) => !OPCIONALES.has(c) || ciudades.includes(c)))];
   if (p.tipo === "color") p.quiere = p.quiere.filter((c) => c !== "col");
   // "¿qué HACE el corazón?" no busca la palabra "hace", pero "¿quién HACE la miel?" sí.
   const s = p.primero;
@@ -323,6 +328,7 @@ function encaja(p, f, todas) {
   const { plano } = f;
   switch (p.tipo) {
     case "numero":
+      if (!p.unidad && /\buna? (?:segundo|minuto|hora|dia|semana|mes|año|siglo)\b/.test(plano)) return true;
       if (!p.unidad) return new RegExp(`\\b${NUMERO}\\b`).test(plano.replace(/\b(?:una?)\b/g, ""));
       return plano.split(" ").some((w, i, t) => canon(w) === p.unidad && [t[i - 1], t[i - 2]].some((x) => x && CIFRAS.test(x)));
     case "medida":
@@ -334,9 +340,11 @@ function encaja(p, f, todas) {
     case "color":
       return COLORES.test(plano);
     case "lugar":
-      if (p.resto.some((x) => canon(x.n) === "nac")) return f.h.k === "ser" && /\sde \p{Lu}/u.test(f.h.t);
+      if (p.resto.some((x) => canon(x.n) === "nac")) return (p.prep === "de" && /\bnacen? de una? /.test(plano)) || f.h.k === "ser" && /\sde \p{Lu}/u.test(f.h.t);
       if (p.prep === "de" && /\b(?:se (?:hace|saca|obtiene)|hacen|fabrican|viene|vienen)\b/.test(plano)) return true;
       if (/ de \p{Lu}/u.test(f.nombre) && f.h.k === "ser" && p.prep === "de") return true;
+      // "Llevan a sus crías en una bolsa", "respiran por las branquias": si preguntan por ellos, eso es un sitio.
+      if (f.h.k !== "ser" && f.suyas.size && [...f.suyas].every((x) => p.quiere.includes(x)) && (p.prep === "de" ? /\bdel? \D/ : /\b(?:en|por|bajo|sobre|entre) (?!\d|cuando)/).test(plano)) return true;
       return /(?:^|\s)(?:en|de|del|a|al|por|desde) (?:(?:el|la|los|las|un|una) )?\p{Lu}/u.test(f.h.t) || /\b(?:viven?|esta|estan|salen?|crecen?|nacen?|queda|quedan)\b.*\ben\b/.test(plano) || /\b(?:se saca|saca) del?\b/.test(plano);
     case "que":
       return !(p.prep === "de" || p.prep === "con") || !p.quiere.includes("hac") || /\bcon\b|\bde\b/.test(plano);
@@ -353,6 +361,7 @@ export function buscarDato(conceptos, p) {
   const oficio = p.clase && /^(?:autor|escritor|pintor|inventor|descubridor|creador|constructor)a?$/.test(p.clase) && p.tipo !== "que" ? p.clase.replace(/a$/, "") : "";
   const clase = oficio ? "" : p.clase || "";
   const claseConocida = clase && todas.some((f) => f.es === clase || f.k === p.claseEntera);
+  const pistas = utiles(p.resto || []).filter((c) => !p.quiere.includes(c) && !/^(?:ser|estar|tener)$/.test(c));
   const candidatas = [];
   for (const f of todas) {
     if (!encaja(p, f, todas)) continue;
@@ -387,13 +396,16 @@ export function buscarDato(conceptos, p) {
     if (clase) {
       const nombreEntero = p.quiere.length > 1 && p.quiere.every((c) => f.suyas.has(c));
       const esDeEsaClase = f.es === clase || f.suyas.has(clase) || ascendencia(todas, f.suyas).has(clase);
+      if (esDeEsaClase && f.es !== clase && !f.suyas.has(clase)) nota += 1; // Un avestruz es un animal, pero antes es un ave.
       if (!esDeEsaClase) {
         // "¿qué planeta es azul?": si sabe lo que es un planeta, el cielo no le vale.
         const verbo = p.resto.find((x, j) => !PAJA.has(x.n) && !/^(?:ser|estar|tener)$/.test(canon(x.n)) && (VERBOS.has(x.n) || esPasado(x.o) || (!j && /[ae]n?$/.test(x.n) && DETERMINANTES.has(p.resto[1]?.n))));
-        if (claseConocida && !verbo && !nombreEntero && !p.pideTener && !p.suyo) continue;
+        if (claseConocida && !verbo && !nombreEntero && !p.pideTener && !p.suyo && !(f.h.k === "hacer" && !ascendencia(todas, f.suyas).size && p.quiere.length > 1)) continue;
         nota += f.hay.has(clase) ? 2 : 6;
       }
     }
+    // Lo que no es obligatorio que diga, pero lo dice: "¿de qué está HECHA el agua?"
+    nota -= pistas.filter((c) => f.propias.includes(c)).length / 2;
     nota += f.hay.size / 10 - f.h.f / 20 + (f.h.no ? 1 : 0);
     candidatas.push({ f, nota, dentro });
   }
