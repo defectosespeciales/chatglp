@@ -13,6 +13,16 @@ const POR_MINUTO = 40;
 const CONSULTAS_POR_MINUTO = 60; // Entre todo el mundo, para no abusar de Wikipedia.
 const CADUCA = 24 * 60 * 60 * 1000;
 
+/** Lo consultado se queda un día en la caché de Cloudflare. Si Wikipedia pide calma, se espera un poco y se prueba otra vez. */
+async function pedirWikipedia(url, o) {
+  const pedir = () => fetch(url, { ...o, headers: { "User-Agent": "ChatGLP/2.0", Accept: "application/json" }, cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 86400, "300-599": 0 } } });
+  const r = await pedir();
+  const espera = Number(r.headers.get("retry-after")) || 1;
+  if (r.status !== 429 || espera > 3) return r;
+  await new Promise((ok) => setTimeout(ok, espera * 1000));
+  return pedir();
+}
+
 export class Cerebro extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -75,7 +85,7 @@ export class Cerebro extends DurableObject {
     if (this.consultas?.minuto !== minuto) this.consultas = { minuto, n: 0 };
     if (++this.consultas.n > CONSULTAS_POR_MINUTO) return sinMirar;
     try {
-      const hallazgo = await consultar(buscar, (url, o) => fetch(url, { ...o, headers: { "User-Agent": "ChatGLP/2.0", Accept: "application/json" } }));
+      const hallazgo = await consultar(buscar, pedirWikipedia);
       delete this.fallo.wikipedia;
       return rematar(this.cerebro, respuesta, hallazgo);
     } catch (e) {

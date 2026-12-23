@@ -35,7 +35,7 @@ const porPalabras = (texto, pedir, signal) => preguntar({ generator: "search", g
 /** Quita paréntesis (también unos dentro de otros), llamadas a notas y pronunciaciones. */
 export function sinParentesis(t) {
   t = t.replace(/\bm\s*s\.\s*n\.\s*m\.?/g, "metros");
-  let s = t.replace(/[\u200b\u00ad]/g, "").replace(/\u00a0/g, " ").replace(/\[[^\]]*\]/g, "");
+  let s = t.replace(/[\u200b\u00ad]/g, "").replace(/\u00a0/g, " ").replace(/\[[^\]]*\]/g, "").replace(/(\p{Ll}\.)(?=\p{Lu}\p{Ll})/gu, "$1 ");
   for (let i = 0; i < 4 && /\([^()]*\)/.test(s); i++) s = s.replace(/\s*\([^()]*\)/g, " ");
   return s.replace(/\s+([,.;:])/g, "$1").replace(/([,;])(?:\s*[,;])+/g, "$1").replace(/\s+/g, " ").trim();
 }
