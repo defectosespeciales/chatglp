@@ -6,7 +6,7 @@
 import { normalizar, trocear, claveDe, analizar, DETERMINANTES, VERBOS, RELLENO } from "./lengua.js";
 import { motivoVeto, acusa } from "./filtro.js";
 
-const MAX_PALABRAS = 3000;
+const MAX_PALABRAS = 9000;
 const MAX_SALIDAS = 30;
 const MAX_FUERZA = 9;
 const MINIMO = 20;

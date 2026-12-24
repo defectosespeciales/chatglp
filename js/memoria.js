@@ -61,7 +61,7 @@ export function ponerTildes(m, esVerbo) {
   for (let i = 1; i < Math.min(ps.length - 1, 7); i++) {
     const { o, n } = ps[i];
     const conDet = i === 1 && NO_ANTES.test(ps[0].n);
-    if (!conDet && !NO_ANTES.test(ps[i - 1].n) && /o$/i.test(o)) {
+    if (!conDet && !(ps[i + 1] && esVerbo(ps[i + 1])) && !NO_ANTES.test(ps[i - 1].n) && /o$/i.test(o)) {
       const pasado = CON_Y[n] || ((/[^i]o$/.test(n) && CONJUGABLES.has(n.slice(0, -1) + "ar")) || (/io$/.test(n) && (CONJUGABLES.has(n.slice(0, -2) + "er") || CONJUGABLES.has(n.slice(0, -2) + "ir"))) ? o.slice(0, -1) + (/O$/.test(o) ? "Ó" : "ó") : "");
       if (pasado) return m.replace(new RegExp(`(?<=\\s)${o}(?=[\\s,.;!]|$)`, "u"), pasado);
     }

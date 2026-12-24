@@ -282,19 +282,34 @@ function cerrar(p) {
 // ---------- lo que sabe, preparado para buscar ----------
 
 /** Cada cosa aprendida: qué raíces menciona, de qué clase dice que es... */
+// Con miles de cosas en la cabeza, releerlas todas en cada pregunta sale caro: cada ficha se hace una vez.
+const HECHAS = new WeakMap();
+
+function fichaDe(k, c, h) {
+  const hecha = HECHAS.get(h);
+  if (hecha && hecha.t === h.t && hecha.f.nombre === c.n && hecha.f.k === k && hecha.clase === `${h.k}${h.no || ""}`) return hecha.f;
+  const suyas = new Set(raicesDeNombre(c));
+  const ps = pares(h.t);
+  const propias = utiles(ps);
+  const f = { k, h, nombre: c.n, suyas, plano: normalizar(h.t), propias, hay: new Set([...suyas, ...propias]) };
+  if (h.k === "ser" && !h.no) f.es = cabezaDe(ps);
+  HECHAS.set(h, { t: h.t, clase: `${h.k}${h.no || ""}`, f });
+  return f;
+}
 function fichas(conceptos) {
   const lista = [];
-  for (const [k, c] of Object.entries(conceptos)) {
-    const suyas = new Set(utiles(pares(c.n)));
-    for (const h of c.h) {
-      const ps = pares(h.t);
-      const raices = utiles(ps);
-      const f = { k, h, nombre: c.n, suyas, plano: normalizar(h.t), propias: raices, hay: new Set([...suyas, ...raices]) };
-      if (h.k === "ser" && !h.no) f.es = cabezaDe(ps);
-      lista.push(f);
-    }
-  }
+  for (const k in conceptos) for (const h of conceptos[k].h) lista.push(fichaDe(k, conceptos[k], h));
   return lista;
+}
+
+const NOMBRES = new WeakMap();
+/** Las raíces del nombre de un concepto, sin volver a calcularlas en cada pregunta. */
+export function raicesDeNombre(c) {
+  const hecho = NOMBRES.get(c);
+  if (hecho?.n === c.n) return hecho.raices;
+  const raices = raicesDe(c.n);
+  NOMBRES.set(c, { n: c.n, raices });
+  return raices;
 }
 /** "es un planeta rojo" → "planet"; "son mamíferos que vuelan" → "mamifer". */
 function cabezaDe(ps) {
@@ -340,7 +355,9 @@ function encaja(p, f, todas) {
     case "color":
       return COLORES.test(plano);
     case "lugar":
-      if (p.resto.some((x) => canon(x.n) === "nac")) return (p.prep === "de" && /\bnacen? de una? /.test(plano)) || f.h.k === "ser" && /\sde \p{Lu}/u.test(f.h.t);
+      // "¿Dónde está Dakar?": si es la capital de algo, ya está dicho.
+      if (f.k.startsWith("capital de ") && !p.quiere.includes("capital")) return true;
+      if (p.resto.some((x) => canon(x.n) === "nac")) return /\bnaci(?:o|eron) en (?!\d)/.test(plano) || (p.prep === "de" && /\bnacen? de una? /.test(plano)) || f.h.k === "ser" && /\sde \p{Lu}/u.test(f.h.t);
       if (p.prep === "de" && /\b(?:se (?:hace|saca|obtiene)|hacen|fabrican|viene|vienen)\b/.test(plano)) return true;
       if (/ de \p{Lu}/u.test(f.nombre) && f.h.k === "ser" && p.prep === "de") return true;
       // "Llevan a sus crías en una bolsa", "respiran por las branquias": si preguntan por ellos, eso es un sitio.
@@ -354,6 +371,22 @@ function encaja(p, f, todas) {
 }
 
 /** Busca la frase que contesta. Devuelve [{ k, h }] o null. */
+/** Lo mismo dicho como él lo guarda: "¿Qué se habla en Brasil?" es preguntar por el idioma de Brasil. */
+export function enClaro(m) {
+  return m
+    .replace(/(^|[¿\s])(?:\p{Lu}\. ?)+(?=\p{Lu}\p{Ll}{2})/gu, "$1") // H. G. Wells
+    .replace(/(^|[¿\s])(?:[Ee]n )?[Qq]u[eé] (?:(?:idioma|lengua) )?(?:se habla|hablan) en (?=\p{Lu})/u, "$1cuál es el idioma de ")
+    .replace(/^En (\p{Lu}[\p{L} ]*?) (?:se habla|hablan) (?:(?:el|en) )?(\p{Ll}+)([.!]*)$/u, "El idioma de $1 es el $2$3")
+    .replace(/(^|[¿\s])[Cc][oó]mo se (?:les? )?llaman? a? ?(?:los|la gente|los habitantes) de (?=\p{Lu})/u, "$1cuál es el gentilicio de ")
+    .replace(/(^|[¿\s])[Cc]on qu[eé] (?:moneda )?se paga en (?=(?:el |la |los )?\p{Lu})/u, "$1cuál es la moneda de ")
+    .replace(/(^|[¿\s])[Dd][oó]nde juega el (?=\p{Lu})/u, "$1cuál es el estadio del ")
+    .replace(/(^|\s)(s[ií]mbolo) qu[ií]mico del? /iu, (x, a, b) => `${a}${b} ${/del $/i.test(x) ? "del" : "de"} `)
+    .replace(/\b(mundial) de f[uú]tbol de(?:l)? (?=(?:a[nñ]o )?\d{4})/i, "$1 de ")
+    .replace(/\bhijo (?=del? (?:la |los |las )?\p{Ll}+[?\s]*$)/iu, (x) => (/c[oó]mo se llama/i.test(m) ? "cría " : x)).replace(/llama el cr[ií]a/i, "llama la cría")
+    .replace(/(^|[¿\s])[Cc]u[aá]ndo cay[oó] (?=\p{Lu})/u, "$1cuándo fue la caída de ")
+    .replace(/\blo contrario de\b/gi, (x) => (x[0] === "L" ? "El contrario de" : "el contrario de"));
+}
+
 export function buscarDato(conceptos, p) {
   if (!p.quiere.length) return null;
   const todas = fichas(conceptos);

@@ -424,3 +424,43 @@ test("encuentra sitios, momentos y ríos", () => {
     assert.match(di(q).texto, bien, q);
   }
 });
+
+test("los apellidos que parecen verbos y las frases hechas se guardan enteros", () => {
+  const casos = [
+    ["Joan Miró fue un pintor español", "joan miro"],
+    ["Vincent van Gogh fue un pintor holandés", "vincent van gogh"],
+    ["Harper Lee escribió Matar a un ruiseñor", "harper lee"],
+    ["H. G. Wells fue un escritor inglés", "wells"],
+    ["Dormir a pierna suelta significa dormir muy bien", "dormir a pierna suelta"],
+    ["El contrario de siempre es nunca", "contrario de siempre"],
+    ["El turrón duro es típico de Alicante", "turron duro"],
+    ["Los perros de Juan no comen lechuga", "perro de juan"],
+  ];
+  for (const [m, clave] of casos) {
+    const { cerebro, di } = charla();
+    di(m);
+    assert.deepEqual(Object.keys(cerebro.conceptos), [clave], m);
+  }
+});
+
+test("entiende otras maneras de preguntar lo mismo", () => {
+  const { di, nuevaVisita } = charla();
+  for (const m of ["El idioma de Brasil es el portugués", "La moneda de Suiza es el franco suizo", "El gentilicio de Cádiz es gaditano", "El estadio del Betis es el Benito Villamarín", "El símbolo del hierro es Fe", "La Navidad es una fiesta", "La Navidad se celebra el 25 de diciembre", "La paella es un arroz", "La paella es típica de Valencia", "La gacela come hierba", "El león come gacelas", "Kafka escribió La metamorfosis", "Ovidio escribió Las metamorfosis", "Miró pintó estrellas", "Joan Miró fue un pintor español", "Goya nació en Fuendetodos", "Goya fue un pintor"]) di(m);
+  for (const [q, bien] of [
+    ["¿Qué se habla en Brasil?", /portugués/],
+    ["¿Con qué se paga en Suiza?", /franco/],
+    ["¿Cómo se llaman los de Cádiz?", /gaditano/],
+    ["¿Dónde juega el Betis?", /Villamarín/],
+    ["¿Cuál es el símbolo químico del hierro?", /Fe/],
+    ["¿Cuándo es Navidad?", /25 de diciembre/],
+    ["¿De dónde es la paella?", /Valencia/],
+    ["¿Qué come la gacela?", /hierba/],
+    ["¿Quién escribió La metamorfosis?", /Kafka/],
+    ["¿Quién escribió Las metamorfosis?", /Ovidio/],
+    ["¿Quién fue Miró?", /pintor español/],
+    ["¿Quién fue Goya?", /^Goya fue un pintor/],
+  ]) {
+    nuevaVisita();
+    assert.match(di(q).texto, bien, q);
+  }
+});

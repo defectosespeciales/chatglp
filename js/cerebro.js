@@ -18,12 +18,12 @@ import { INSULTOS, FRASES, AYUDA_SERIA } from "./frases.js";
 import { deQueVa, elDato, esSerio } from "./idas.js";
 import { desvariar, escuchar, inventar, olvidarHabla, valorar, vocabulario } from "./habla.js";
 import { aprender, mirar } from "./red.js";
-import { buscarDato, canon, comprobar, entender, loQueToca, pareceInterrogacion, raicesDe } from "./preguntas.js";
+import { buscarDato, canon, comprobar, enClaro, entender, loQueToca, pareceInterrogacion, raicesDe, raicesDeNombre } from "./preguntas.js";
 import { choca, desmiente, encajar, mismoHecho, niegaSinMas, ponerTildes, queOlvidar, sinRodeos, sinSino, trasLaReplica } from "./memoria.js";
 import { motivoVeto, esOdio, pideAyuda } from "./filtro.js";
 
 const RECIENTES = 40;
-const MAX = { conceptos: 4000, hechos: 14, respuestas: 500, insultos: 200, verbos: 1000, mensaje: 400, hecho: 140, lecciones: 200, frases: 600 };
+const MAX = { conceptos: 12000, hechos: 20, respuestas: 500, insultos: 200, verbos: 1000, mensaje: 400, hecho: 140, lecciones: 200, frases: 600 };
 const UMBRALES = [4, 14, 40];
 const PARTE_CUNAO = [0, 0.35, 0.75, 1];
 
@@ -85,6 +85,9 @@ const sinPuntoDoble = (s) => s.replace(/(\p{Lu}\.)\.(?!\.)/gu, "$1"); // "30 a. 
 const mayus = (s) => s.replace(/^([¡¿«"'(.\s]*)(\p{Ll})/u, (_, a, b) => a + b.toUpperCase());
 const tiene = (o, k) => Object.hasOwn(o, k);
 
+/** "es un pintor", "fue la primera reina": lo que uno contesta cuando le preguntan quién o qué es. */
+const define = (h) => h.k === "ser" && !h.no && /^(?:es|son|era|eran|fue|fueron) (?:un|una|unos|unas|el|la|los|las) /.test(h.t);
+
 const TACOS = new Set(
   INSULTOS.map(normalizar).concat(
     "tonto tonta idiota imbecil gilipollas capullo capulla cabron cabrona estupido estupida payaso payasa bobo boba inutil burro burra cretino cretina lerdo lerda memo mamon pringado pringada mierda gilipuertas anormal animal bestia tarugo zopenco zoquete tontaco feo asqueroso cerdo guarro pesado pesada ignorante analfabeto paleto cateto cutre basura patan necio majadero lelo".split(" ")
@@ -93,7 +96,7 @@ const TACOS = new Set(
 
 export function responder(cerebro, contexto, mensaje, azar = Math.random) {
   const ctx = contextoLimpio(contexto);
-  const m = String(mensaje ?? "").replace(/\s+/g, " ").trim();
+  const m = enClaro(String(mensaje ?? "").replace(/\s+/g, " ").trim());
   const n = normalizar(m);
   const antes = cerebro.cambios || 0;
   const mente = new Mente(cerebro, ctx, azar);
@@ -349,8 +352,9 @@ class Mente {
     return null;
   }
 
-  recordar(clave, hechos, max = 3) {
-    const orden = [...hechos].sort((a, b) => b.f - a.f + (this.azar() - 0.5)).slice(0, max);
+  recordar(clave, hechos, max = 3, presentar = false) {
+    const antes = (h) => (presentar && define(h) ? 1 : 0);
+    const orden = [...hechos].sort((a, b) => antes(b) - antes(a) || b.f - a.f + (this.azar() - 0.5)).slice(0, max);
     this.ctx.tema = clave;
     this.ctx.dicho = orden.map((h) => ({ c: clave, t: h.t }));
     const bruto = nivel(this.c) === 0;
@@ -936,7 +940,7 @@ class Mente {
       if (!forzada) return null;
     }
 
-    if (/^que hora|^que dia es|^a que dia/.test(q)) return this.decir("hora");
+    if (/^que hora|^que dia es(?: hoy)?$|^a que dia/.test(q)) return this.decir("hora");
     const cuenta = q.match(/^(?:cuanto (?:es|son|da|hace)|que (?:es|da)|cuantos son)?\s*((?:\S+ ){0,3}\S*?(?:\d+[+*/-]\d+|\b(?:mas|menos|por|entre)\b)\S*(?: \S+)?)$/);
     if (cuenta) {
       const r = this.calcular(cuenta[1]);
@@ -977,6 +981,8 @@ class Mente {
       const h = k && this.concepto(k).h.find((y) => /\bporque\b/.test(normalizar(y.t)));
       if (h) return this.recordar(k, [h]);
     }
+    const exacta = this.alPieDeLaLetra(frase);
+    if (exacta) return this.recordar(exacta.k, exacta.hechos);
     const clave = this.conceptoDe(p);
     if (clave && !p.deQuien && !(p.tipo === "persona" && p.pideTener) && (/^(?:que|cual|como|persona|uso|causa)$/.test(p.tipo) || p.haciendo) && (!p.prep || p.tipo === "uso" || p.tipo === "causa")) {
       const hechos = loQueToca(p, this.concepto(clave));
@@ -1004,11 +1010,43 @@ class Mente {
     return (k && this.sinDato(k)) || this.noConozco(q, m) || this.decir("noPillo");
   }
 
+  /** Antes de buscar parecidos: ¿sabe justo eso, con esas palabras? "¿Qué come la gacela?" no es quién se come a la gacela. */
+  alPieDeLaLetra(frase) {
+    const n = normalizar(frase).replace(/[?!¿¡.]/g, "").trim();
+    let x = n.match(/^como se (?:dice|llama) (?:la palabra )?(.+ en \S+)$/);
+    if (x) {
+      const k = [claveDe(x[1]), claveDe(`palabra ${x[1]}`)].find((y) => this.concepto(y)?.h.length);
+      return k ? { k, hechos: this.concepto(k).h } : null;
+    }
+    // "¿Quién escribió La vida es sueño?"
+    x = n.match(/^(?:quien|quienes|que \S+) ((?!es |son |fue |era )\S+ .+)$/);
+    // Primero con su artículo: "La metamorfosis" es de Kafka y "Las metamorfosis", de Ovidio.
+    const pelado = (t) => t.replace(/ (?:el|la|los|las) /, " ");
+    for (const igual of x ? [(t) => t, pelado] : [])
+      for (const k in this.c.conceptos) {
+        const h = this.c.conceptos[k].h.find((y) => !y.no && igual(normalizar(y.t)) === igual(x[1]));
+        if (h) return { k, hechos: [h] };
+      }
+    // "¿Cuándo es Navidad?", "¿De dónde es la paella?": se celebra tal día, es típica de tal sitio.
+    x = n.match(/^(cuando|que dia|de donde) (?:es|son|era|eran|fue|fueron) (.+)$/);
+    if (x && this.concepto(claveDe(x[2]))) {
+      const pega = x[1] === "de donde" ? /^(?:es|son|fue|era) (?:tipic\S+ )?de \S|^(?:nacio|nacieron) en [^\d]|^viene de/ : /^se celebran? /;
+      const hechos = this.concepto(claveDe(x[2])).h.filter((h) => !h.no && pega.test(normalizar(h.t)));
+      if (hechos.length) return { k: claveDe(x[2]), hechos: hechos.slice(0, 1) };
+    }
+    x = n.match(/^(?:(?:a|de|en|con|por|para) )?(?:que|donde|cuando) (?:se )?(?!es\b|son\b|hacen?\b|era|fue)(\S+) (?:(?:el|la|los|las|un|una) )?(.+)$/);
+    const k = x && claveDe(x[2]);
+    if (!k || !this.concepto(k)) return null;
+    const verbo = canon(x[1]);
+    const hechos = this.concepto(k).h.filter((h) => !h.no && normalizar(h.t).replace(/^(?:se|le|les) /, "").split(" ").slice(0, 1).some((w) => canon(w) === verbo));
+    return hechos.length ? { k, hechos } : null;
+  }
+
   /** El concepto por el que preguntan, si la pregunta no nombra nada más. */
   conceptoDe(p) {
     if (p.entero && this.concepto(claveDe(p.entero))) return claveDe(p.entero);
     if (p.clase || !p.quiere.length) return null;
-    const suyas = Object.keys(this.c.conceptos).map((k) => [k, raicesDe(this.c.conceptos[k].n)]);
+    const suyas = Object.keys(this.c.conceptos).map((k) => [k, raicesDeNombre(this.c.conceptos[k])]);
     const justa = suyas.find(([, r]) => r.length === p.quiere.length && r.every((x) => p.quiere.includes(x)));
     // Franco y Francia se parecen, pero no.
     const nombres = (p.resto || []).filter((x) => !VERBOS.has(x.n) && !RELLENO.has(x.n));
@@ -1048,7 +1086,21 @@ class Mente {
       const s = this.silogismo(clave);
       if (s) return s;
     }
-    return this.recordar(clave, c.h);
+    // Lo primero, qué es. Las batallitas, detrás.
+    const tocayo = /\bqui[eé]n(?:es)?\b/i.test(m) && !c.h.some(define) && this.tocayo(clave);
+    if (tocayo) return this.recordar(tocayo, this.concepto(tocayo).h, 3, true);
+    return this.recordar(clave, c.h, 3, true);
+  }
+
+  /** "Miró" y "Joan Miró" son el mismo señor, si no conoce a otro Miró. */
+  tocayo(clave) {
+    const suyo = this.concepto(clave).n;
+    if (!/^\p{Lu}/u.test(suyo)) return null;
+    const otros = Object.keys(this.c.conceptos).filter((k) => {
+      const { n, d, h } = this.c.conceptos[k];
+      return k !== clave && !d && /^\p{Lu}/u.test(n) && n.endsWith(` ${suyo}`) && h.some(define);
+    });
+    return otros.length === 1 ? otros[0] : null;
   }
 
   silogismo(clave) {

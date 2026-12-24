@@ -97,6 +97,6 @@ test("di algo, y no se come el cerebro por hablar mucho", () => {
   assert.ok(responder(c, r.contexto, "muy bien", azar).cambiado);
   const letras = "abcdefghijklmnopqrstuvwxyz";
   const palabra = () => Array.from({ length: 6 }, () => letras[Math.floor(azar() * 26)]).join("");
-  for (let i = 0; i < 1500; i++) escuchar(c, `${palabra()} ${palabra()} ${palabra()} ${palabra()}`);
-  assert.ok(Object.keys(c.habla).length <= 3000);
+  for (let i = 0; i < 3000; i++) escuchar(c, `${palabra()} ${palabra()} ${palabra()} ${palabra()}`);
+  assert.ok(Object.keys(c.habla).length <= 9000);
 });

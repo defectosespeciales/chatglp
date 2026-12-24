@@ -55,6 +55,8 @@ export const INFINITIVOS = conjunto(`
   meter coger responder abrir subir partir recibir existir sufrir cubrir lamer toser crecer nacer parecer conocer
   ofrecer producir traducir pertenecer aparecer desaparecer obedecer iluminar calentar enfriar alimentar
   durar lanzar marcar agujerear apagar clavar disparar esperar celebrar separar cruzar conquistar avisar proteger masticar atrapar cultivar defender trepar cuidar aplicar tardar perseguir medir remontar repartir preparar estudiar
+  relinchar croar graznar cacarear barritar rebuznar zumbar silbar ulular arrullar piar berrear balar triturar desgarrar ablandar vibrar absorber evitar sujetar tapar
+  desembocar vigilar reflejar girar atraer rodear liderar fundar estrenar lograr rematar afilar afeitar apretar trasladar transportar transmitir
 `);
 const IRREGULARES = `
   obtiene obtienen consiste consisten decia decian vivia vivian creia creian escribia escribian comia comian bebia bebian
@@ -65,7 +67,8 @@ const IRREGULARES = `
   entiende entienden mide miden pide piden sigue siguen rie rien oye oyen huye huyen destruye construye construyen
   contiene contienen mantiene significa significan vale valen crece crecen friega friegan rueda ruedan vuelve vuelven
   llueve nieva truena gusta gustan debe deben suele suelen riega riegan siembra encuentra encuentran nace viste
-  vivia comia ladraba volaba
+  vivia comia ladraba volaba muge mugen ruge rugen aulla aullan gruñe gruñen digiere digieren defiende defienden atraviesa atraviesan convierte convierten hierve hierven cuece cuecen frie frien cuelga cuelgan
+  detiene detienen prefiere prefieren mueve mueven muestra muestran
 `;
 const NO_VERBOS = conjunto("nada para casa cocina toca sobre cuenta cura vela");
 
@@ -196,10 +199,15 @@ export function analizar(texto, conocidos = {}) {
     const trasSe = j > 0 && ps[j - 1].n === "se" && /[ae]n?$/.test(ps[j].n); // "el agua se congela"
     if (!esVerbo(ps[j]) && !trasSe) continue;
     // Van Gogh no va a ninguna parte, y en "Miró pintó" el que pinta es Miró.
-    if (j === 0 && ps[1] && /^\p{Lu}\p{Ll}/u.test(ps[0].o) && (/^\p{Lu}\p{Ll}/u.test(ps[1].o) || esPasado(ps[1].o))) continue;
+    if (j === 0 && ps[1] && /^\p{Lu}\p{Ll}/u.test(ps[0].o) && (/^\p{Lu}\p{Ll}/u.test(ps[1].o) || esPasado(ps[1].o) || VERBOS.has(ps[1].n) || (/^del?$/.test(ps[1].n) && /^\p{Lu}/u.test(ps[2]?.o || "")))) continue;
     if (j === 0 && conDet && ps[0].n === "esta" && !/á/i.test(ps[0].o)) continue; // "esta mesa..."
     if (j === 1 && conDet) continue; // "la cocina..." es nombre, no verbo
     if (j > 0 && /^(que|de|del|con|para|por)$/.test(ps[j - 1].n)) continue;
+    // Joan Miró no miró, Harper Lee no lee, y Vincent van Gogh tampoco va a ninguna parte: el verbo viene luego.
+    const quedaVerbo = (d) => ps.slice(d, 8).some((x) => esVerbo(x) && !/^\p{Lu}/u.test(x.o));
+    if (j > 0 && /^\p{Lu}\p{Ll}/u.test(ps[j - 1].o) && (/^\p{Lu}\p{Ll}/u.test(ps[j].o) || (ps[j].n === "van" && /^\p{Lu}/u.test(ps[j + 1]?.o || ""))) && quedaVerbo(j + 1)) continue;
+    // "Dormir a pierna suelta significa...": lo que se explica es la frase entera.
+    if (j > 0 && /[aei]r(?:se)?$/.test(ps[0].n) && !/^\p{Lu}\p{Ll}/u.test(ps[1].o) && ps.slice(j + 1, 9).some((x) => x.n === "significa")) continue;
     i = j;
     break;
   }
@@ -227,7 +235,7 @@ export function analizar(texto, conocidos = {}) {
 
   let ini = i;
   let no = false;
-  while (ini > 0 && /^(se|le|les|me|te|nos|lo|la|los|las|no|nunca|siempre)$/.test(ps[ini - 1].n) && !(ini === 1 && DETERMINANTES.has(ps[0].n) && ps[0].n !== "no")) {
+  while (ini > 0 && /^(se|le|les|me|te|nos|lo|la|los|las|no|nunca|siempre)$/.test(ps[ini - 1].n) && !(ini === 1 && DETERMINANTES.has(ps[0].n) && ps[0].n !== "no") && !/^del?$/.test(ps[ini - 2]?.n || "")) {
     if (/^(no|nunca)$/.test(ps[ini - 1].n)) no = true;
     ini--;
   }
@@ -238,7 +246,7 @@ export function analizar(texto, conocidos = {}) {
 
   let sujeto = null;
   if (suj.length) {
-    if (suj.length > 6) return null;
+    if (suj.length > 8) return null;
     if (/^(eso|esto|aquello|ello)$/.test(suj[0].n) || (suj.length === 1 && /^(el|ella|ellos|ellas)$/.test(suj[0].n))) sujeto = null;
     else {
       if (SUJETOS_PROHIBIDOS.has(suj[0].n) && !(conDet && suj.length > 1)) return null;
