@@ -100,6 +100,7 @@ export function responder(cerebro, contexto, mensaje, azar = Math.random) {
   const n = normalizar(m);
   const antes = cerebro.cambios || 0;
   const mente = new Mente(cerebro, ctx, azar);
+  mente.grita = !/\p{Ll}{2}/u.test(m);
   mente.crudo = String(mensaje ?? "");
   if (!cerebro.habla) mente.heredarHabla();
   const { dicho } = ctx;
@@ -275,15 +276,17 @@ class Mente {
     const clave = claveDe(suj.nucleo);
     if (!clave || clave.length > 60 || clave === "constructor" || clave === "__proto__") return null;
     let c = this.concepto(clave);
+    const siglas = !this.grita && /^\p{Lu}{2,7}$/u.test(suj.nucleo);
     if (!c) {
       if (Object.keys(this.c.conceptos).length >= MAX.conceptos) this.olvidarElMasFlojo();
       const esPlural = pl && !/ y /.test(suj.nucleo) && /s$/.test(normalizar(suj.nucleo).split(" ")[0]);
       let nombre = suj.nucleo;
       if (esPlural) nombre = [claveConTildes(pares(nombre)[0].o), ...pares(nombre).slice(1).map((x) => x.o)].join(" ");
-      // "El Danubio" es un nombre propio; "EL PERRO" es que grita.
-      if (nombre.length > 1 && nombre === nombre.toUpperCase()) nombre = nombre.toLowerCase();
+      // "El Danubio" es un nombre propio y "la ONU", unas siglas; "EL PERRO" es que grita.
+      if (nombre.length > 1 && !siglas && nombre === nombre.toUpperCase()) nombre = nombre.toLowerCase();
       c = this.c.conceptos[clave] = { n: nombre, d: articulo(suj.det, clave), h: [] };
     } else {
+      if (siglas) c.n = suj.nucleo;
       if (/^\p{Lu}\p{Ll}/u.test(suj.nucleo) && /^\p{Ll}/u.test(c.n) && suj.det && !pl) c.n = c.n.charAt(0).toUpperCase() + c.n.slice(1);
       if (!c.d && suj.det) c.d = articulo(suj.det, clave);
       // De "los volcanes" se quedó con "volcan"; si luego oye "un volcán", aprende la tilde.

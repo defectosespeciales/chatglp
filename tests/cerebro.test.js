@@ -464,3 +464,13 @@ test("entiende otras maneras de preguntar lo mismo", () => {
     assert.match(di(q).texto, bien, q);
   }
 });
+
+test("las siglas van en mayúsculas, salvo que esté gritando", () => {
+  const { cerebro, di } = charla();
+  di("LA ONU ES UN CLUB");
+  assert.equal(cerebro.conceptos.onu.n, "onu");
+  di("La ONU se fundó en 1945");
+  assert.equal(cerebro.conceptos.onu.n, "ONU");
+  di("EL PERRO COME PAN");
+  assert.equal(cerebro.conceptos.perro.n, "perro");
+});
